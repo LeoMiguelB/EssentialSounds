@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Create the C++20 CMake build system with pinned JUCE 8,
+  clap-juce-extensions, and Signalsmith Stretch producing Standalone, CLAP, and
+  VST3 targets with a minimal dark-studio editor shell.

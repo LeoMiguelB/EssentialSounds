@@ -1,0 +1,5 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Persist and restore complete sampling sessions across DAW project reloads
+  and verify real-time safety and all 10 use cases in Standalone and FL Studio
+  2024+.

@@ -1,0 +1,7 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Give producers one unified monochrome waveform timeline supporting
+  precision editor chopping (double-click, drag edges, split, delete,
+  undo/redo), Set Slicer (equal-length chops across track/region), Arm/Live
+  Slice Play-and-Tap (Tap-to-Start + optional Hold-to-Record), and manual key
+  remapping.

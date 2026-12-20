@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Let producers drop or browse audio files (WAV/FLAC/MP3/AIFF) off the audio
+  thread, preserve original tempo/pitch with no forced auto-sync, view the
+  empty/loaded header chrome, and see the detected musical key via background
+  LibKeyFinder analysis.

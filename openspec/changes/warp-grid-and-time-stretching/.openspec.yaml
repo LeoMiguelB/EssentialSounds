@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-19
+goal: "Let producers manually align inline beat/warp grid markers on the unified
+  timeline and apply global (or optional per-chop) time-stretching using
+  distinct texture-capable engines: Varispeed and Signalsmith Stretch (spectral
+  smear)."

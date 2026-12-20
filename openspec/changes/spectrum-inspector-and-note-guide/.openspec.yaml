@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Provide a toggleable high-resolution FFT spectrogram heatmap drawer synced
+  to the timeline with static FFT bands, switchable Bass/Mid/Top/Full presets, a
+  recall-biased Note Guide overlay, hover note/Hz/cents readout, and click-hold
+  reference sine audition.

@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Let producers play and shape chops using either an adaptive MIDI piano
+  view (25/49/61/88 keys) or a dedicated QWERTY piano-row view, switch between
+  Chop Mode and Keyboard Mode, and edit fundamental per-chop parameters (ADSR
+  knobs, Gain, Pitch, Reverse, Hold/Trigger, Mono/Poly) with undo/redo.
