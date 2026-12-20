@@ -229,17 +229,17 @@ void HeaderBar::paint (juce::Graphics& g)
     g.setColour (kAccent);
     g.drawRoundedRectangle (badgeRect.reduced (0.5f), 6.0f, 1.0f);
     g.setFont (makeFont (15.0f, true));
-    g.drawText ("S", badgeRect.toNearestInt(), juce::Justification::centred, false);
+    g.drawText ("C", badgeRect.toNearestInt(), juce::Justification::centred, false);
     leftX += 38;
 
     const auto titleFont = makeFont (13.0f, true);
     const auto subFont = makeFont (10.0f, true);
-    const int brandW = juce::jmax (static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (titleFont, "SAMPLER"))),
+    const int brandW = juce::jmax (static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (titleFont, "CHOPPER"))),
                                    static_cast<int> (std::ceil (juce::GlyphArrangement::getStringWidth (subFont, "CLAP")))) + 2;
 
     g.setColour (kTextPrimary);
     g.setFont (titleFont);
-    g.drawText ("SAMPLER", leftX, centerY - 13, brandW, 14, juce::Justification::centredLeft, false);
+    g.drawText ("CHOPPER", leftX, centerY - 13, brandW, 14, juce::Justification::centredLeft, false);
 
     g.setColour (kTextDim);
     g.setFont (subFont);

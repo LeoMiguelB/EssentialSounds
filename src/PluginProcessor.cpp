@@ -180,7 +180,7 @@ juce::AudioProcessorEditor* SamplingPluginAudioProcessor::createEditor()
 
 void SamplingPluginAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
-    juce::ValueTree root ("SamplerSession");
+    juce::ValueTree root ("ChopperSession");
     root.setProperty ("version", 2, nullptr);
     root.setProperty ("appMode", static_cast<int> (sessionState.getAppMode()), nullptr);
     root.setProperty ("selectedDrumPad", sessionState.getSelectedDrumPadIndex(), nullptr);
@@ -269,7 +269,7 @@ void SamplingPluginAudioProcessor::setStateInformation (const void* data, int si
         return;
 
     const auto root = juce::ValueTree::fromXml (*xml);
-    if (! root.isValid() || ! root.hasType ("SamplerSession"))
+    if (! root.isValid() || (! root.hasType ("ChopperSession") && ! root.hasType ("SamplerSession")))
         return;
 
     sessionState.setAppMode (static_cast<AppMode> (static_cast<int> (root.getProperty ("appMode", 0))));

@@ -9,7 +9,7 @@ DiagnosticsLog& DiagnosticsLog::instance()
 DiagnosticsLog::DiagnosticsLog()
 {
     const auto dir = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory)
-                         .getChildFile ("Sampler");
+                         .getChildFile ("Chopper");
     dir.createDirectory();
     logFile = dir.getChildFile ("diagnostics.log");
 

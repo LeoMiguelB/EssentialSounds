@@ -1,8 +1,45 @@
+# Build directories
 build/
+build-*/
 out/
+cmake-build-*/
+_deps/
+
+# CMake / IDE user files
 .vs/
+.vscode/
+.idea/
 CMakeUserPresets.json
+CMakeCache.txt
 *.user
 *.suo
+*.sln.docstates
+
+# Compiled binaries & plugin artifacts
+*.clap
+*.vst3
+*.component
+*.exe
+*.dll
+*.so
+*.dylib
+*.lib
+*.a
+*.exp
+*.pdb
+*.obj
+*.o
+*.ilk
+*.pch
+*.idb
+*.tlog
+*.lastbuildstate
+
+# Logs & dumps
+*.log
+*.dmp
+
+# OS files
 .DS_Store
 Thumbs.db
+Desktop.ini

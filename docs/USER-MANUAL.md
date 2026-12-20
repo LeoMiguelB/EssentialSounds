@@ -1,6 +1,6 @@
-# Sampler — User Manual
+# Chopper — User Manual
 
-Welcome! **Sampler** is a straightforward, keyboard-first sampling instrument built for chopping full audio tracks, flipping them with either a **MIDI piano** or your **computer (QWERTY) keyboard**, stretching audio for tempo or creative texture, and reading bass lines, chords, and melodies directly inside the plugin.
+Welcome! **Chopper** is a straightforward, keyboard-first sampling instrument built for chopping full audio tracks, flipping them with either a **MIDI piano** or your **computer (QWERTY) keyboard**, stretching audio for tempo or creative texture, and reading bass lines, chords, and melodies directly inside the plugin.
 
 Everything follows one simple rule: **you stay in control.** Loading a sample never secretly warps or stretches it to your DAW tempo, and every destructive edit is undoable.
 
@@ -8,14 +8,14 @@ Everything follows one simple rule: **you stay in control.** Loading a sample ne
 
 ## 1. Getting Started (Standalone or FL Studio)
 
-### Using Standalone (`Sampler.exe`)
-- Double-click **`Sampler.exe`** (under `build\SamplingPlugin_artefacts\Release\Standalone\`).
+### Using Standalone (`Chopper.exe`)
+- Double-click **`Chopper.exe`** (under `build\SamplingPlugin_artefacts\Release\Standalone\` or `Debug\Standalone\`).
 - No DAW required—it uses your computer's audio output and MIDI keyboard directly.
 
 ### Using in FL Studio 2024+ (CLAP)
-1. Make sure `Sampler.clap` is in your CLAP folder (`C:\Program Files\Common Files\CLAP\` or `%LOCALAPPDATA%\Programs\Common\CLAP\`).
+1. Make sure `Chopper.clap` is in your CLAP folder (`C:\Program Files\Common Files\CLAP\` or `%LOCALAPPDATA%\Programs\Common\CLAP\`).
 2. In FL Studio, open **Options → Manage plugins → Find installed plugins**.
-3. Load **Sampler** onto a channel.
+3. Load **Chopper** onto a channel.
 
 > **Tip (FL Studio Keyboard Focus):** If keyboard shortcuts like `Space` control FL Studio instead of the plugin, click inside the **Sampler** window and make sure the small **keyboard focus icon** in FL Studio's plugin wrapper title bar is enabled.
 
@@ -240,7 +240,7 @@ If a sample file was moved or deleted before reopening the project, Sampler load
 Sampler writes a lightweight activity log automatically (capped at 2 MB) to:
 
 ```text
-C:\Users\<YourName>\AppData\Roaming\Sampler\diagnostics.log
+C:\Users\<YourName>\AppData\Roaming\Chopper\diagnostics.log
 ```
 
 It records which host loaded the plugin, loaded sample paths, detected key, global shortcuts, `Set Slicer` and `Live Slice` drops (with exact sample positions), and audio-thread MIDI triggers (`note`, `chopId`, `[startSample, endSample]`, and `pitch`). If anything ever behaves unexpectedly, check this log first!

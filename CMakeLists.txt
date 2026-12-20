@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(SamplingPlugin VERSION 0.1.0 LANGUAGES C CXX)
+project(Chopper VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -38,11 +38,11 @@ if(APPLE)
 endif()
 
 juce_add_plugin(SamplingPlugin
-    COMPANY_NAME "SamplerDev"
-    BUNDLE_ID "com.samplerdev.samplingplugin"
-    PLUGIN_MANUFACTURER_CODE SmpD
-    PLUGIN_CODE Smp1
-    PRODUCT_NAME "Sampler"
+    COMPANY_NAME "ChopperAudio"
+    BUNDLE_ID "com.chopperaudio.chopper"
+    PLUGIN_MANUFACTURER_CODE Chpr
+    PLUGIN_CODE Chp1
+    PRODUCT_NAME "Chopper"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
@@ -114,7 +114,7 @@ target_sources(SamplingPlugin
 
 clap_juce_extensions_plugin(
     TARGET SamplingPlugin
-    CLAP_ID "com.samplerdev.samplingplugin"
+    CLAP_ID "com.chopperaudio.chopper"
     CLAP_FEATURES instrument sampler stereo
 )
 
