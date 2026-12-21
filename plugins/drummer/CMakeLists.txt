@@ -1,3 +1,5 @@
+set(DRUMMER_VERSION "0.1.0" CACHE STRING "Drummer plugin version")
+
 set(PLUGIN_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND PLUGIN_FORMATS AU)
@@ -9,6 +11,7 @@ juce_add_plugin(Drummer
     PLUGIN_MANUFACTURER_CODE EsSn
     PLUGIN_CODE Drm1
     PRODUCT_NAME "Drummer"
+    VERSION "${DRUMMER_VERSION}"
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/drummer-icon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/drummer-icon.png"
     IS_SYNTH TRUE

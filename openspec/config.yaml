@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  Monorepo-level OpenSpec directory for cross-cutting concerns across plugins/ (CI, release packaging, distribution).
+  Plugin-specific behavioral features live in plugins/<name>/openspec/.
+  Target release platform for v1 is Windows x64 only.

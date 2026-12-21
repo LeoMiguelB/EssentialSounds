@@ -1,3 +1,5 @@
+set(CHOPPER_VERSION "0.1.0" CACHE STRING "Chopper plugin version")
+
 set(PLUGIN_FORMATS VST3 Standalone)
 if(APPLE)
     list(APPEND PLUGIN_FORMATS AU)
@@ -9,6 +11,7 @@ juce_add_plugin(SamplingPlugin
     PLUGIN_MANUFACTURER_CODE EsSn
     PLUGIN_CODE Chp1
     PRODUCT_NAME "Chopper"
+    VERSION "${CHOPPER_VERSION}"
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/chopper-icon.png"
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/chopper-icon.png"
     IS_SYNTH TRUE

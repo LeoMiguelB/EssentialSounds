@@ -16,21 +16,41 @@ Open a new terminal after installation so `cmake` and `ninja` are on `PATH`.
 
 ```powershell
 cmake -B build
-cmake --build build --config Release
+cmake --build build --config Release --parallel
 ```
 
-The first configure downloads JUCE, `clap-juce-extensions`, and `signalsmith-stretch` via `FetchContent`. After a successful configure, pin `clap_juce_extensions` `GIT_TAG` in `CMakeLists.txt` to the exact resolved commit SHA for reproducible builds.
+The first configure downloads pinned versions of JUCE (`8.0.18-security`), `clap-juce-extensions` (`cacbc07d54a86f35c2c4430ab37cdb57b6b746da`), and `signalsmith-stretch` (`1.4.0`) via `FetchContent`.
+
+To override an individual plugin version at configure time:
+
+```powershell
+cmake -B build "-DCHOPPER_VERSION=0.1.0" "-DDRUMMER_VERSION=0.1.0"
+```
+
+## Run Tests
+
+```powershell
+ctest --test-dir build --output-on-failure -C Release
+```
 
 ## Build Outputs
 
-Under `build/SamplingPlugin_artefacts/Release/`:
+Under `build/plugins/`:
 
-- **CLAP:** `CLAP/Sampler.clap`
-- **VST3:** `VST3/Sampler.vst3`
-- **Standalone:** `Standalone/Sampler.exe`
+- **Chopper** (`chopper/SamplingPlugin_artefacts/Release/`):
+  - `CLAP/Chopper.clap`
+  - `VST3/Chopper.vst3`
+  - `Standalone/Chopper.exe`
+- **Drummer** (`drummer/Drummer_artefacts/Release/`):
+  - `CLAP/Drummer.clap`
+  - `VST3/Drummer.vst3`
+  - `Standalone/Drummer.exe`
 
-## Smoke-Test in FL Studio 2024+
+## Releases
 
-1. Copy `Sampler.clap` into your CLAP plugin folder (commonly `C:\Program Files\Common Files\CLAP\`).
-2. In FL Studio, open **Options -> Manage plugins** and run **Find installed plugins**.
-3. Load **Sampler** onto a channel and confirm the `1280 × 720` dark-studio shell opens and outputs clean silence.
+GitHub Releases are triggered per plugin by pushing a version tag:
+
+- `chopper-v<semver>` (e.g., `chopper-v0.1.0` or `chopper-v0.1.0-rc1`)
+- `drummer-v<semver>` (e.g., `drummer-v0.1.0` or `drummer-v0.1.0-rc1`)
+
+Each release builds Release `.clap` and `.vst3` for Windows x64, runs that plugin's CTest suite, and attaches `<Plugin>-<version>-win-x64.zip` and `SHA256SUMS.txt`.

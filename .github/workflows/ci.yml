@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "**/openspec/**"
+      - "**/docs/**"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "**/openspec/**"
+      - "**/docs/**"
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect changed plugins
+    runs-on: windows-latest
+    outputs:
+      chopper: ${{ steps.filter.outputs.chopper }}
+      drummer: ${{ steps.filter.outputs.drummer }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            chopper:
+              - "plugins/chopper/**"
+              - "CMakeLists.txt"
+              - ".github/**"
+            drummer:
+              - "plugins/drummer/**"
+              - "CMakeLists.txt"
+              - ".github/**"
+
+  build:
+    name: Build & test (${{ matrix.plugin }})
+    needs: changes
+    if: needs.changes.outputs.chopper == 'true' || needs.changes.outputs.drummer == 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - plugin: chopper
+            targets: "SamplingPlugin_CLAP SamplingPlugin_VST3 SamplerTests"
+            test_name: SamplerTests
+          - plugin: drummer
+            targets: "Drummer_CLAP Drummer_VST3 DrummerTests"
+            test_name: DrummerTests
+
+    steps:
+      - name: Skip unchanged plugin
+        id: gate
+        shell: pwsh
+        run: |
+          $enabled = "${{ needs.changes.outputs[matrix.plugin] }}"
+          Write-Host "${{ matrix.plugin }} enabled=$enabled"
+          "enabled=$enabled" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.enabled == 'true'
+
+      - name: Cache FetchContent sources
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-fetchcontent-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-fetchcontent-
+
+      - name: Configure CMake
+        if: steps.gate.outputs.enabled == 'true'
+        run: cmake -B build -A x64
+
+      - name: Build ${{ matrix.plugin }} (Release)
+        if: steps.gate.outputs.enabled == 'true'
+        run: cmake --build build --config Release --parallel --target ${{ matrix.targets }}
+
+      - name: Run ${{ matrix.test_name }}
+        if: steps.gate.outputs.enabled == 'true'
+        run: ctest --test-dir build --output-on-failure -C Release -R "^${{ matrix.test_name }}$"

@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "chopper-v*"
+      - "drummer-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & release (${{ github.ref_name }})
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse tag metadata
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -match '^(chopper|drummer)-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
+            $slug = $Matches[1]
+            $version = $Matches[2]
+            $coreVersion = ($version -split '-')[0]
+          } else {
+            throw "Invalid release tag '$tag'. Expected '<plugin>-v<semver>' (e.g., chopper-v0.1.0)."
+          }
+
+          $prerelease = if ($version -match '-') { "true" } else { "false" }
+
+          switch ($slug) {
+            "chopper" {
+              $product = "Chopper"
+              $cmakeVar = "CHOPPER_VERSION"
+              $targets = "SamplingPlugin_CLAP SamplingPlugin_VST3 SamplerTests"
+              $testName = "SamplerTests"
+              $artefactDir = "build/plugins/chopper/SamplingPlugin_artefacts/Release"
+            }
+            "drummer" {
+              $product = "Drummer"
+              $cmakeVar = "DRUMMER_VERSION"
+              $targets = "Drummer_CLAP Drummer_VST3 DrummerTests"
+              $testName = "DrummerTests"
+              $artefactDir = "build/plugins/drummer/Drummer_artefacts/Release"
+            }
+          }
+
+          @(
+            "slug=$slug"
+            "product=$product"
+            "version=$version"
+            "core_version=$coreVersion"
+            "prerelease=$prerelease"
+            "cmake_var=$cmakeVar"
+            "targets=$targets"
+            "test_name=$testName"
+            "artefact_dir=$artefactDir"
+            "zip_name=$product-$version-win-x64.zip"
+          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Cache FetchContent sources
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: ${{ runner.os }}-fetchcontent-${{ hashFiles('CMakeLists.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-fetchcontent-
+
+      - name: Configure CMake
+        run: cmake -B build -A x64 "-D${{ steps.meta.outputs.cmake_var }}=${{ steps.meta.outputs.core_version }}"
+
+      - name: Build ${{ steps.meta.outputs.product }} (Release)
+        run: cmake --build build --config Release --parallel --target ${{ steps.meta.outputs.targets }}
+
+      - name: Run ${{ steps.meta.outputs.test_name }}
+        run: ctest --test-dir build --output-on-failure -C Release -R "^${{ steps.meta.outputs.test_name }}$"
+
+      - name: Package portable zip and checksums
+        shell: pwsh
+        run: |
+          $product = "${{ steps.meta.outputs.product }}"
+          $artefactDir = "${{ steps.meta.outputs.artefact_dir }}"
+          $zipName = "${{ steps.meta.outputs.zip_name }}"
+          $stage = "dist/stage"
+
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "$artefactDir/CLAP/$product.clap" -Destination $stage
+          Copy-Item "$artefactDir/VST3/$product.vst3" -Destination $stage -Recurse
+          Copy-Item "INSTALL.md" -Destination $stage
+
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/$zipName" -Force
+
+          $hash = (Get-FileHash "dist/$zipName" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $zipName" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii -NoNewline
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "${{ steps.meta.outputs.product }} v${{ steps.meta.outputs.version }}"
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          files: |
+            dist/${{ steps.meta.outputs.zip_name }}
+            dist/SHA256SUMS.txt
