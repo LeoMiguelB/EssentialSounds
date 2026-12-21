@@ -9,6 +9,8 @@ juce_add_plugin(Drummer
     PLUGIN_MANUFACTURER_CODE EsSn
     PLUGIN_CODE Drm1
     PRODUCT_NAME "Drummer"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/drummer-icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/drummer-icon.png"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
