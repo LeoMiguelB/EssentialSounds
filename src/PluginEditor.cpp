@@ -85,6 +85,45 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
         resized();
         syncFromProcessor();
     };
+    headerBar.onLoadFileClicked = [this]()
+    {
+        auto& state = audioProcessor.getSessionState();
+        const bool isDrums = (state.getAppMode() == AppMode::Drums);
+        const auto lastDir = state.getBrowserFolder();
+        const juce::File startDir = (lastDir.isNotEmpty() && juce::File (lastDir).isDirectory())
+                                        ? juce::File (lastDir)
+                                        : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
+
+        fileChooser = std::make_unique<juce::FileChooser> (
+            isDrums ? "Select Drum Sample for Selected Pad" : "Select Audio Sample",
+            startDir,
+            "*.wav;*.flac;*.mp3;*.aiff;*.aif");
+
+        fileChooser->launchAsync (juce::FileBrowserComponent::openMode
+                                      | juce::FileBrowserComponent::canSelectFiles,
+                                  [this, isDrums] (const juce::FileChooser& chooser)
+        {
+            const auto chosen = chooser.getResult();
+            if (! chosen.existsAsFile())
+                return;
+
+            auto& st = audioProcessor.getSessionState();
+            st.setBrowserFolder (chosen.getParentDirectory().getFullPathName());
+
+            if (isDrums)
+            {
+                audioProcessor.loadDrumPadFile (st.getSelectedDrumPadIndex(), chosen);
+                DiagnosticsLog::instance().log (LogCategory::Ui,
+                    "OS Picker load drum pad " + juce::String (st.getSelectedDrumPadIndex() + 1) + ": " + chosen.getFileName());
+            }
+            else
+            {
+                audioProcessor.loadSampleFile (chosen);
+                DiagnosticsLog::instance().log (LogCategory::Ui,
+                    "OS Picker load sample: " + chosen.getFileName());
+            }
+        });
+    };
 
     // Toolbar callbacks
     toolbar.onPlaybackModeChanged = [this] (PlaybackMode mode)
@@ -221,6 +260,21 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
         audioProcessor.getSessionState().setSampleBpm (bpm);
         DiagnosticsLog::instance().log (LogCategory::Ui, "Sample BPM -> " + juce::String (bpm, 1));
     };
+    toolbar.onSyncToDawClicked = [this]()
+    {
+        const double dawBpm = audioProcessor.getHostBpm();
+        const double sampleBpm = audioProcessor.getSessionState().getSampleBpm();
+        if (dawBpm <= 0.0 || sampleBpm <= 0.0)
+            return;
+
+        auto st = audioProcessor.getSessionState().getGlobalStretch();
+        st.ratio = juce::jlimit (0.25f, 4.0f, static_cast<float> (dawBpm / sampleBpm));
+        audioProcessor.getSessionState().setGlobalStretch (st);
+        DiagnosticsLog::instance().log (LogCategory::Ui,
+            "Tempo Sync -> DAW=" + juce::String (dawBpm, 1)
+            + " / Sample=" + juce::String (sampleBpm, 1)
+            + " => ratio=" + juce::String (st.ratio, 3) + "x");
+    };
 
     // Timeline interactions (editor chopping + inline warp markers)
     timelineView.onChopSelected = [this] (uint32_t chopId)
@@ -272,10 +326,26 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
         audioProcessor.loadSampleFile (file);
     };
 
-    // Per-chop inspector
+    // Chop inspector: shaping & playback settings apply globally across ALL chops
     chopInspector.onChopEdited = [this] (const Chop& updated)
     {
-        audioProcessor.getSessionState().updateChop (updated);
+        audioProcessor.getSessionState().applyChopSettingsToAll (updated);
+    };
+    chopInspector.onGlobalEndBehaviorChanged = [this] (ChopEndBehavior behavior)
+    {
+        audioProcessor.getSessionState().setGlobalEndBehavior (behavior);
+        DiagnosticsLog::instance().log (LogCategory::Ui,
+            behavior == ChopEndBehavior::PlayThrough
+                ? "End Behavior (ALL) -> Play Thru"
+                : "End Behavior (ALL) -> Region");
+    };
+    chopInspector.onDeclickModeChanged = [this] (DeclickMode mode)
+    {
+        audioProcessor.getSessionState().setDeclickMode (mode);
+        DiagnosticsLog::instance().log (LogCategory::Ui,
+            mode == DeclickMode::Off ? "Declick -> Off"
+            : mode == DeclickMode::Soft ? "Declick -> Soft"
+                                        : "Declick -> Smooth");
     };
     chopInspector.onLearnKeyToggled = [this] (bool active)
     {
@@ -510,6 +580,7 @@ void SamplingPluginAudioProcessorEditor::timerCallback()
     }
 
     const auto sample = audioProcessor.getCurrentSample();
+    toolbar.setHostBpm (audioProcessor.getHostBpm());
     if (sample == nullptr || sample->numSamples() <= 0)
         return;
 
@@ -560,6 +631,8 @@ void SamplingPluginAudioProcessorEditor::syncFromProcessor()
     spectrumView.setSpectrumCache (audioProcessor.getSpectrumCache());
 
     chopInspector.setVisible (! isDrums && hasSample && ! spectrumOpen);
+    chopInspector.setGlobalEndBehavior (state.getGlobalEndBehavior());
+    chopInspector.setDeclickMode (state.getDeclickMode());
     chopInspector.setChop (state.getSelectedChop(),
                            hasSample ? sample->sourceSampleRate : 44100.0,
                            state.getPlaybackMode());

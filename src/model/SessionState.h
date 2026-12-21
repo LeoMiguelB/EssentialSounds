@@ -28,6 +28,7 @@ public:
 
     uint32_t addChop (int startSample, int endSample, int assignedNote);
     void updateChop (const Chop& updated);
+    void applyChopSettingsToAll (const Chop& settings);
     void deleteChop (uint32_t id);
     void remapChopToNote (uint32_t id, int newMidiNote);
     void replaceAllChops (std::vector<Chop> newChops, const juce::String& actionName);
@@ -65,6 +66,15 @@ public:
 
     bool isVelocitySensitive() const noexcept { return velocitySensitive; }
     void setVelocitySensitive (bool enabled);
+
+    ChopEndBehavior getGlobalEndBehavior() const noexcept { return globalEndBehavior; }
+    void setGlobalEndBehavior (ChopEndBehavior behavior);
+
+    DeclickMode getDeclickMode() const noexcept { return declickMode; }
+    void setDeclickMode (DeclickMode mode);
+
+    const juce::String& getBrowserFolder() const noexcept { return browserFolder; }
+    void setBrowserFolder (const juce::String& path);
 
     const InputViewConfig& getInputViewConfig() const noexcept { return inputViewConfig; }
     void setInputViewConfig (const InputViewConfig& config);
@@ -104,8 +114,12 @@ private:
 
     PlaybackMode playbackMode = PlaybackMode::Chop;
     StretchSettings globalStretch;
+    Chop defaultChopSettings;
     double sampleBpm = 120.0;
     bool velocitySensitive = true;
+    ChopEndBehavior globalEndBehavior = ChopEndBehavior::StopAtRegion;
+    DeclickMode declickMode = DeclickMode::Soft;
+    juce::String browserFolder;
     InputViewConfig inputViewConfig;
 
     std::atomic<std::shared_ptr<const AudioSnapshot>> audioSnapshot;

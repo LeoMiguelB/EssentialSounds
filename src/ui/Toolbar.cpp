@@ -195,6 +195,13 @@ Toolbar::Toolbar()
             onSampleBpmChanged (bpmSlider.getValue());
     };
 
+    syncBpmButton.setTooltip ("Match sample tempo to DAW BPM (ratio = DAW BPM / Sample BPM)");
+    syncBpmButton.onClick = [this]
+    {
+        if (onSyncToDawClicked)
+            onSyncToDawClicked();
+    };
+
     pitchLabel.setText ("PITCH", juce::dontSendNotification);
     pitchLabel.setFont (juce::Font (juce::FontOptions (10.0f, juce::Font::bold)));
     pitchLabel.setColour (juce::Label::textColourId, juce::Colour (kTextMutedColour));
@@ -226,6 +233,7 @@ Toolbar::Toolbar()
              &velocityButton,
              &bpmLabel,
              &bpmSlider,
+             &syncBpmButton,
              &pitchLabel,
              &pitchSlider,
              &stretchLabel,
@@ -265,6 +273,24 @@ void Toolbar::setStretchSettings (const StretchSettings& settings)
 void Toolbar::setSampleBpm (double bpm)
 {
     bpmSlider.setValue (bpm, juce::dontSendNotification);
+}
+
+void Toolbar::setHostBpm (double bpm)
+{
+    if (std::abs (hostBpm - bpm) < 0.05)
+        return;
+
+    hostBpm = bpm;
+    if (hostBpm > 0.0)
+    {
+        syncBpmButton.setButtonText ("Sync " + juce::String (juce::roundToInt (hostBpm)));
+        syncBpmButton.setEnabled (true);
+    }
+    else
+    {
+        syncBpmButton.setButtonText ("Sync");
+        syncBpmButton.setEnabled (false);
+    }
 }
 
 void Toolbar::setVelocitySensitive (bool enabled)
@@ -360,6 +386,8 @@ void Toolbar::resized()
     right.removeFromRight (4);
     pitchLabel.setBounds (right.removeFromRight (38));
     right.removeFromRight (kGroupGap);
+    syncBpmButton.setBounds (right.removeFromRight (64));
+    right.removeFromRight (4);
     bpmSlider.setBounds (right.removeFromRight (84));
     right.removeFromRight (4);
     bpmLabel.setBounds (right.removeFromRight (28));

@@ -78,6 +78,7 @@ public:
     int getSourcePlayheadSample() const noexcept { return sourcePlayheadSample.load (std::memory_order_acquire); }
     uint32_t getActiveChopId() const noexcept { return voiceEngine.getActiveChopId(); }
     int getActiveChopPlayhead() const noexcept { return voiceEngine.getActiveChopPlayhead(); }
+    double getHostBpm() const noexcept { return hostBpm.load (std::memory_order_acquire); }
 
     // Hardware MIDI transport commands (CC / MMC SysEx) drained by UI timer
     static constexpr uint32_t kTransportPlay       = 1u << 0;
@@ -112,6 +113,7 @@ private:
     std::atomic<bool> sourcePlaying { false };
     std::atomic<bool> sourceLooping { false };
     std::atomic<int> sourcePlayheadSample { 0 };
+    std::atomic<double> hostBpm { 0.0 };
     std::atomic<bool> stopAllVoicesRequested { false };
     std::atomic<uint32_t> pendingTransportCmd { 0u };
     double sourceReadPos = 0.0;

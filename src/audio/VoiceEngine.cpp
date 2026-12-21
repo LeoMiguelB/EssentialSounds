@@ -209,12 +209,27 @@ void VoiceEngine::noteOn (int midiNote, float velocity, const AudioSnapshot& sna
                                                targetChop->endSample,
                                                static_cast<float> (targetChop->assignedNote));
 
+    const bool isPlayThru = (snapshot.globalEndBehavior == ChopEndBehavior::PlayThrough)
+                            || (targetChop->endBehavior == ChopEndBehavior::PlayThrough);
+
     if (targetChop->voiceMode == VoiceMode::Mono)
     {
         for (auto& v : voices)
         {
             if (v.active && v.envStage != EnvStage::FastFade)
                 stealVoice (v);
+        }
+    }
+    else if (isPlayThru)
+    {
+        // In Play Thru + Poly mode, re-triggering the same chop/note cuts off its previous tail cleanly
+        for (auto& v : voices)
+        {
+            if (v.active && v.chopId == targetChop->id && v.midiNote == midiNote
+                && v.envStage != EnvStage::FastFade)
+            {
+                stealVoice (v);
+            }
         }
     }
 
@@ -227,6 +242,8 @@ void VoiceEngine::noteOn (int midiNote, float velocity, const AudioSnapshot& sna
                   extraPitchSt,
                   stretch,
                   snapshot.velocitySensitive,
+                  snapshot.globalEndBehavior,
+                  snapshot.declickMode,
                   snapshot.sample->sourceSampleRate,
                   snapshot.sample->numSamples());
 }
@@ -251,6 +268,8 @@ void VoiceEngine::triggerVoice (Voice& v,
                                 float extraPitchSemitones,
                                 const StretchSettings& stretch,
                                 bool velocitySensitive,
+                                ChopEndBehavior globalEndBehavior,
+                                DeclickMode declickMode,
                                 double sourceSampleRate,
                                 int sourceLength) noexcept
 {
@@ -265,15 +284,33 @@ void VoiceEngine::triggerVoice (Voice& v,
     const int chopEnd = juce::jmax (chopStart + 1, chop.endSample);
     const int fullLen = juce::jmax (chopEnd, sourceLength);
 
-    if (chop.endBehavior == ChopEndBehavior::PlayThrough)
+    const bool playThru = (globalEndBehavior == ChopEndBehavior::PlayThrough)
+                          || (chop.endBehavior == ChopEndBehavior::PlayThrough);
+
+    float minDeclickInMs = 0.0f;
+    float minDeclickOutMs = 0.0f;
+    int bleedSamples = 0;
+    if (declickMode == DeclickMode::Soft)
+    {
+        minDeclickInMs = 5.0f;
+        minDeclickOutMs = 10.0f;
+    }
+    else if (declickMode == DeclickMode::Smooth)
+    {
+        minDeclickInMs = 15.0f;
+        minDeclickOutMs = 30.0f;
+        bleedSamples = static_cast<int> (hostSampleRate * 0.030);
+    }
+
+    if (playThru)
     {
         v.startSample = v.reverse ? 0 : chopStart;
         v.endSample = v.reverse ? chopEnd : fullLen;
     }
     else
     {
-        v.startSample = chopStart;
-        v.endSample = chopEnd;
+        v.startSample = v.reverse ? juce::jmax (0, chopStart - bleedSamples) : chopStart;
+        v.endSample = v.reverse ? chopEnd : juce::jmin (fullLen, chopEnd + bleedSamples);
     }
 
     v.readPos = v.reverse ? static_cast<double> (chopEnd - 1) : static_cast<double> (chopStart);
@@ -304,9 +341,11 @@ void VoiceEngine::triggerVoice (Voice& v,
     };
 
     v.sustainLevel = juce::jlimit (0.0f, 1.0f, chop.adsr.sustain);
-    v.attackInc = 1.0f / msToSamples (juce::jmax (0.5f, chop.adsr.attackMs));
+    const float effAttackMs = juce::jmax (juce::jmax (0.5f, chop.adsr.attackMs), minDeclickInMs);
+    const float effReleaseMs = juce::jmax (juce::jmax (2.0f, chop.adsr.releaseMs), minDeclickOutMs);
+    v.attackInc = 1.0f / msToSamples (effAttackMs);
     v.decayDec = (1.0f - v.sustainLevel) / msToSamples (juce::jmax (1.0f, chop.adsr.decayMs));
-    v.releaseDec = 1.0f / msToSamples (juce::jmax (2.0f, chop.adsr.releaseMs));
+    v.releaseDec = 1.0f / msToSamples (effReleaseMs);
     v.fastFadeDec = 1.0f / msToSamples (kFastFadeMs);
     v.envLevel = 0.0f;
     v.envStage = EnvStage::Attack;

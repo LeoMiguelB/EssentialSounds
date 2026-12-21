@@ -78,6 +78,8 @@ private:
                        float extraPitchSemitones,
                        const StretchSettings& stretch,
                        bool velocitySensitive,
+                       ChopEndBehavior globalEndBehavior,
+                       DeclickMode declickMode,
                        double sourceSampleRate,
                        int sourceLength) noexcept;
     void stealVoice (Voice& v) noexcept;

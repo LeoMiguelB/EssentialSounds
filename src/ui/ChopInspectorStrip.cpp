@@ -99,7 +99,9 @@ ChopInspectorStrip::ChopInspectorStrip()
     };
 
     for (auto* btn : { &reverseButton, &holdButton, &triggerButton, &monoButton, &polyButton,
-                       &stopAtRegionButton, &playThroughButton, &learnKeyButton })
+                       &stopAtRegionButton, &playThroughButton,
+                       &declickOffButton, &declickSoftButton, &declickSmoothButton,
+                       &learnKeyButton })
         addAndMakeVisible (*btn);
 
     reverseButton.setClickingTogglesState (true);
@@ -150,21 +152,35 @@ ChopInspectorStrip::ChopInspectorStrip()
 
     stopAtRegionButton.onClick = [this]
     {
-        if (! hasChop)
-            return;
-        currentChop.endBehavior = ChopEndBehavior::StopAtRegion;
+        globalEndBehavior = ChopEndBehavior::StopAtRegion;
         updateToggleStyles();
-        notifyChopEdited();
+        if (onGlobalEndBehaviorChanged)
+            onGlobalEndBehaviorChanged (globalEndBehavior);
+        repaint();
     };
 
     playThroughButton.onClick = [this]
     {
-        if (! hasChop)
-            return;
-        currentChop.endBehavior = ChopEndBehavior::PlayThrough;
+        globalEndBehavior = ChopEndBehavior::PlayThrough;
         updateToggleStyles();
-        notifyChopEdited();
+        if (onGlobalEndBehaviorChanged)
+            onGlobalEndBehaviorChanged (globalEndBehavior);
+        repaint();
     };
+
+    auto bindDeclick = [this] (juce::TextButton& btn, DeclickMode m)
+    {
+        btn.onClick = [this, m]
+        {
+            declickMode = m;
+            updateToggleStyles();
+            if (onDeclickModeChanged)
+                onDeclickModeChanged (declickMode);
+        };
+    };
+    bindDeclick (declickOffButton, DeclickMode::Off);
+    bindDeclick (declickSoftButton, DeclickMode::Soft);
+    bindDeclick (declickSmoothButton, DeclickMode::Smooth);
 
     learnKeyButton.setClickingTogglesState (true);
     learnKeyButton.onClick = [this]
@@ -214,6 +230,20 @@ void ChopInspectorStrip::setChop (const Chop* chop, double sampleRate, PlaybackM
     repaint();
 }
 
+void ChopInspectorStrip::setGlobalEndBehavior (ChopEndBehavior behavior)
+{
+    globalEndBehavior = behavior;
+    updateToggleStyles();
+    repaint();
+}
+
+void ChopInspectorStrip::setDeclickMode (DeclickMode mode)
+{
+    declickMode = mode;
+    updateToggleStyles();
+    repaint();
+}
+
 void ChopInspectorStrip::setLearnActive (bool active)
 {
     learnActive = active;
@@ -233,37 +263,10 @@ void ChopInspectorStrip::paint (juce::Graphics& g)
 
     // Dividers between sections
     g.setColour (juce::Colour (kDivider));
-    for (const auto& r : { badgeBounds, readoutsBounds, adsrBounds, playbackBounds, keyMapBounds })
+    for (const auto& r : { readoutsBounds, adsrBounds, playbackBounds, keyMapBounds })
     {
         if (! r.isEmpty())
             g.drawVerticalLine (r.getRight() + 4, 10.0f, static_cast<float> (getHeight() - 10));
-    }
-
-    // Left selected-chop badge
-    if (! badgeBounds.isEmpty())
-    {
-        auto b = badgeBounds.toFloat().reduced (2.0f, 4.0f);
-        g.setColour (juce::Colour (kCardBg));
-        g.fillRoundedRectangle (b, 5.0f);
-        g.setColour (juce::Colour (hasChop ? kAccent : kPanelBorder));
-        g.drawRoundedRectangle (b, 5.0f, 1.0f);
-
-        g.setColour (juce::Colour (kTextSecondary));
-        g.setFont (juce::FontOptions (9.5f).withStyle ("Bold"));
-        g.drawText ("CHOP", b.removeFromTop (16.0f), juce::Justification::centred, false);
-
-        auto bottomTag = b.removeFromBottom (16.0f);
-        g.setColour (juce::Colour (hasChop ? kAccent : kTextMuted));
-        g.setFont (juce::FontOptions (9.0f).withStyle ("Bold"));
-        const juce::String modeText = hasChop
-                                          ? (currentMode == PlaybackMode::Keyboard ? "KEYBD" : "MAPPED")
-                                          : "--";
-        g.drawText (modeText, bottomTag, juce::Justification::centred, false);
-
-        g.setColour (juce::Colour (hasChop ? kTextPrimary : kTextMuted));
-        g.setFont (juce::FontOptions (22.0f).withStyle ("Bold"));
-        const juce::String noteText = hasChop ? noteNumberToName (currentChop.assignedNote) : "--";
-        g.drawText (noteText, b, juce::Justification::centred, false);
     }
 
     // Section headers
@@ -294,36 +297,32 @@ void ChopInspectorStrip::paint (juce::Graphics& g)
         g.drawText ("PITCH", readoutsBounds.getX() + halfW + 6, readoutsBounds.getY() + 48, halfW, 12, juce::Justification::centredLeft, false);
     }
 
-    // Subtle hint under End Behavior buttons
+    // Declick sub-label under End Behavior buttons
     if (! stretchBounds.isEmpty())
     {
-        const juce::String hint = (hasChop && currentChop.endBehavior == ChopEndBehavior::PlayThrough)
-                                      ? "Plays past region until next note"
-                                      : "Stops at chop end marker";
         g.setColour (juce::Colour (kTextMuted));
-        g.setFont (juce::FontOptions (9.5f));
-        g.drawText (hint, stretchBounds.withTrimmedTop (56), juce::Justification::centredLeft, true);
+        g.setFont (juce::FontOptions (8.5f).withStyle ("Bold"));
+        g.drawText ("DECLICK", stretchBounds.getX(), stretchBounds.getY() + 44, 52, 22, juce::Justification::centredLeft, false);
     }
 }
 
 void ChopInspectorStrip::resized()
 {
-    auto area = getLocalBounds().reduced (8, 6);
+    auto area = getLocalBounds().reduced (10, 6);
 
-    badgeBounds = area.removeFromLeft (72);
-    area.removeFromLeft (10);
+    badgeBounds = {};
 
-    readoutsBounds = area.removeFromLeft (192);
-    area.removeFromLeft (10);
+    readoutsBounds = area.removeFromLeft (206);
+    area.removeFromLeft (12);
 
-    adsrBounds = area.removeFromLeft (236);
-    area.removeFromLeft (10);
+    adsrBounds = area.removeFromLeft (256);
+    area.removeFromLeft (12);
 
-    playbackBounds = area.removeFromLeft (176);
-    area.removeFromLeft (10);
+    playbackBounds = area.removeFromLeft (188);
+    area.removeFromLeft (12);
 
-    keyMapBounds = area.removeFromLeft (104);
-    area.removeFromLeft (10);
+    keyMapBounds = area.removeFromLeft (112);
+    area.removeFromLeft (12);
 
     stretchBounds = area;
 
@@ -373,12 +372,20 @@ void ChopInspectorStrip::resized()
         learnKeyButton.setBounds (km.removeFromTop (28).reduced (2, 1));
     }
 
-    // End Behavior segmented toggle (Region | Play Thru)
+    // End Behavior segmented toggle (Region | Play Thru) + Declick (Off | Soft | Smooth)
     {
-        auto eb = stretchBounds.withTrimmedTop (24).removeFromTop (28);
-        const int halfEb = eb.getWidth() / 2;
-        stopAtRegionButton.setBounds (eb.removeFromLeft (halfEb).reduced (1));
-        playThroughButton.setBounds (eb.reduced (1));
+        auto eb = stretchBounds.withTrimmedTop (18);
+        auto topRow = eb.removeFromTop (24);
+        const int halfEb = topRow.getWidth() / 2;
+        stopAtRegionButton.setBounds (topRow.removeFromLeft (halfEb).reduced (1));
+        playThroughButton.setBounds (topRow.reduced (1));
+
+        eb.removeFromTop (4);
+        auto dcRow = eb.removeFromTop (22).withTrimmedLeft (52);
+        const int thirdW = dcRow.getWidth() / 3;
+        declickOffButton.setBounds (dcRow.removeFromLeft (thirdW).reduced (1));
+        declickSoftButton.setBounds (dcRow.removeFromLeft (thirdW).reduced (1));
+        declickSmoothButton.setBounds (dcRow.reduced (1));
     }
 }
 
@@ -401,8 +408,11 @@ void ChopInspectorStrip::updateControlsEnabled()
     triggerButton.setEnabled (hasChop);
     monoButton.setEnabled (hasChop);
     polyButton.setEnabled (hasChop);
-    stopAtRegionButton.setEnabled (hasChop);
-    playThroughButton.setEnabled (hasChop);
+    stopAtRegionButton.setEnabled (true);
+    playThroughButton.setEnabled (true);
+    declickOffButton.setEnabled (true);
+    declickSoftButton.setEnabled (true);
+    declickSmoothButton.setEnabled (true);
     learnKeyButton.setEnabled (hasChop);
 }
 
@@ -417,6 +427,7 @@ void ChopInspectorStrip::updateReadouts()
 
     startValueLabel.setText (formatTime (currentChop.startSample, currentSampleRate), juce::dontSendNotification);
     endValueLabel.setText (formatTime (currentChop.endSample, currentSampleRate), juce::dontSendNotification);
+    learnKeyButton.setButtonText (learnActive ? "Press Key..." : ("Learn " + noteNumberToName (currentChop.assignedNote)));
 }
 
 void ChopInspectorStrip::updateToggleStyles()
@@ -434,8 +445,8 @@ void ChopInspectorStrip::updateToggleStyles()
     const bool trig = hasChop && currentChop.playbackBehavior == ChopPlaybackBehavior::Trigger;
     const bool mono = hasChop && currentChop.voiceMode == VoiceMode::Mono;
     const bool poly = hasChop && currentChop.voiceMode == VoiceMode::Poly;
-    const bool stopRegion = hasChop && currentChop.endBehavior == ChopEndBehavior::StopAtRegion;
-    const bool playThru = hasChop && currentChop.endBehavior == ChopEndBehavior::PlayThrough;
+    const bool stopRegion = (globalEndBehavior == ChopEndBehavior::StopAtRegion);
+    const bool playThru = (globalEndBehavior == ChopEndBehavior::PlayThrough);
 
     styleBtn (reverseButton, rev, kAccent, kAccentBg);
     styleBtn (holdButton, hold, kAccent, kAccentBg);
@@ -444,7 +455,14 @@ void ChopInspectorStrip::updateToggleStyles()
     styleBtn (polyButton, poly, kAccent, kAccentBg);
     styleBtn (stopAtRegionButton, stopRegion, kAccent, kAccentBg);
     styleBtn (playThroughButton, playThru, kAccent, kAccentBg);
+    styleBtn (declickOffButton, declickMode == DeclickMode::Off, kAccent, kAccentBg);
+    styleBtn (declickSoftButton, declickMode == DeclickMode::Soft, kAccent, kAccentBg);
+    styleBtn (declickSmoothButton, declickMode == DeclickMode::Smooth, kAccent, kAccentBg);
     styleBtn (learnKeyButton, learnActive, kWarnAccent, kWarnBg);
+    if (! hasChop)
+        learnKeyButton.setButtonText ("Learn Key");
+    else
+        learnKeyButton.setButtonText (learnActive ? "Press Key..." : ("Learn " + noteNumberToName (currentChop.assignedNote)));
 }
 
 juce::String ChopInspectorStrip::formatTime (int sampleIndex, double sampleRate)

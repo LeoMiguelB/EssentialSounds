@@ -53,6 +53,7 @@ private:
     MidiPianoView midiPianoView;
     QwertyKeyboardView qwertyView;
 
+    std::unique_ptr<juce::FileChooser> fileChooser;
     bool spectrumOpen = false;
     bool learnKeyMode = false;
     bool armedLiveSlice = false;

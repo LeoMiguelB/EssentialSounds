@@ -29,6 +29,7 @@ public:
     void setSpectrumOpen (bool open);
 
     std::function<void (AppMode)> onAppModeChanged;
+    std::function<void()> onLoadFileClicked;
     std::function<void()> onUndoClicked;
     std::function<void()> onRedoClicked;
     std::function<void (InputViewMode)> onInputViewModeChanged;
@@ -49,6 +50,7 @@ private:
     InputViewConfig viewConfig;
     bool spectrumOpen = false;
 
+    juce::TextButton loadFileBtn { "Load File" };
     juce::TextButton samplerModeBtn { "Sampler" };
     juce::TextButton drumsModeBtn { "Drums" };
     juce::TextButton undoBtn { "Undo" };

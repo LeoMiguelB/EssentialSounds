@@ -61,6 +61,13 @@ enum class ChopEndBehavior : uint8_t
     PlayThrough  = 1  // Continue past chop region until next note / stop / sample end
 };
 
+enum class DeclickMode : uint8_t
+{
+    Off    = 0, // Raw cut boundaries
+    Soft   = 1, // ~5 ms fade-in / ~10 ms fade-out (default)
+    Smooth = 2  // ~15 ms fade-in / ~30 ms bleed fade-out past end marker
+};
+
 enum class VoiceMode
 {
     Mono,
@@ -134,6 +141,8 @@ struct AudioSnapshot
     uint32_t selectedChopId = 0;
     int keyboardRootNote = 36; // Matches active octave's bottom C (e.g., C2 = 36)
     bool velocitySensitive = true;
+    ChopEndBehavior globalEndBehavior = ChopEndBehavior::StopAtRegion;
+    DeclickMode declickMode = DeclickMode::Soft;
     StretchSettings globalStretch;
 
     std::array<DrumPad, kNumDrumPads> drumPads {};

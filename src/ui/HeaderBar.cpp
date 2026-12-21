@@ -67,6 +67,7 @@ int measurePillWidth (const juce::String& text, const juce::Font& font, int padd
 
 HeaderBar::HeaderBar()
 {
+    loadFileBtn.onClick = [this]() { if (onLoadFileClicked) onLoadFileClicked(); };
     samplerModeBtn.onClick = [this]() { if (onAppModeChanged) onAppModeChanged (AppMode::Sampler); };
     drumsModeBtn.onClick   = [this]() { if (onAppModeChanged) onAppModeChanged (AppMode::Drums); };
     undoBtn.onClick = [this]() { if (onUndoClicked) onUndoClicked(); };
@@ -85,7 +86,7 @@ HeaderBar::HeaderBar()
             onSpectrumToggled (spectrumOpen);
     };
 
-    for (auto* b : { &samplerModeBtn, &drumsModeBtn, &undoBtn, &redoBtn, &midiBtn, &qwertyBtn, &k25Btn, &k49Btn, &k61Btn, &k88Btn, &spectrumBtn })
+    for (auto* b : { &loadFileBtn, &samplerModeBtn, &drumsModeBtn, &undoBtn, &redoBtn, &midiBtn, &qwertyBtn, &k25Btn, &k49Btn, &k61Btn, &k88Btn, &spectrumBtn })
         addAndMakeVisible (b);
 
     undoBtn.setEnabled (false);
@@ -150,6 +151,7 @@ void HeaderBar::setSpectrumOpen (bool open)
 
 void HeaderBar::refreshButtonStyles()
 {
+    styleHeaderBtn (loadFileBtn, false);
     styleHeaderBtn (samplerModeBtn, appMode == AppMode::Sampler);
     styleHeaderBtn (drumsModeBtn, appMode == AppMode::Drums);
     styleHeaderBtn (undoBtn, false);
@@ -179,9 +181,10 @@ void HeaderBar::resized()
     const int h = 28;
     const int y = (getHeight() - h) / 2;
 
-    // Mode switch right after brand label
+    // Mode switch & native OS Load File button right after brand label
     samplerModeBtn.setBounds (122, y, 68, h);
     drumsModeBtn.setBounds (190, y, 60, h);
+    loadFileBtn.setBounds (258, y, 72, h);
 
     int rx = getWidth() - 14;
 
@@ -224,12 +227,31 @@ void HeaderBar::paint (juce::Graphics& g)
     const auto badgeRect = juce::Rectangle<float> (static_cast<float> (leftX),
                                                    static_cast<float> (centerY - 14),
                                                    28.0f, 28.0f);
-    g.setColour (kAccentSoft);
+    g.setColour (juce::Colour (0xff16181d));
     g.fillRoundedRectangle (badgeRect, 6.0f);
-    g.setColour (kAccent);
+    g.setColour (kBorder);
     g.drawRoundedRectangle (badgeRect.reduced (0.5f), 6.0f, 1.0f);
-    g.setFont (makeFont (15.0f, true));
-    g.drawText ("C", badgeRect.toNearestInt(), juce::Justification::centred, false);
+
+    // Mini Chopper mark matching assets/chopper-icon.png
+    const float cx = badgeRect.getCentreX();
+    const float cy = badgeRect.getCentreY();
+    const float barW = 2.0f;
+    // Left cyan slice bars
+    g.setColour (juce::Colour (0xff5ec2e6));
+    g.fillRoundedRectangle (cx - 10.0f, cy - 3.0f, barW, 6.0f, 1.0f);
+    g.fillRoundedRectangle (cx - 7.0f,  cy - 6.0f, barW, 12.0f, 1.0f);
+    g.fillRoundedRectangle (cx - 4.0f,  cy - 4.0f, barW, 8.0f, 1.0f);
+    // Center white chop line + tiny cue flag
+    g.setColour (kTextPrimary);
+    g.fillRect (cx - 0.5f, cy - 9.0f, 1.0f, 18.0f);
+    juce::Path flag;
+    flag.addTriangle (cx + 0.5f, cy - 9.0f, cx + 4.0f, cy - 7.0f, cx + 0.5f, cy - 5.0f);
+    g.fillPath (flag);
+    // Right emerald slice bars (slightly elevated)
+    g.setColour (juce::Colour (0xff44c78a));
+    g.fillRoundedRectangle (cx + 2.0f, cy - 5.5f, barW, 9.0f, 1.0f);
+    g.fillRoundedRectangle (cx + 5.0f, cy - 7.5f, barW, 13.0f, 1.0f);
+    g.fillRoundedRectangle (cx + 8.0f, cy - 4.0f, barW, 6.5f, 1.0f);
     leftX += 38;
 
     const auto titleFont = makeFont (13.0f, true);
@@ -244,7 +266,7 @@ void HeaderBar::paint (juce::Graphics& g)
     g.setColour (kTextDim);
     g.setFont (subFont);
     g.drawText ("CLAP", leftX, centerY + 1, brandW, 12, juce::Justification::centredLeft, false);
-    leftX = drumsModeBtn.getRight() + 14;
+    leftX = loadFileBtn.getRight() + 12;
 
     const int maxLeftRightEdge = undoBtn.getX() - 12;
 

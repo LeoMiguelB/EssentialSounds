@@ -43,6 +43,8 @@ juce_add_plugin(SamplingPlugin
     PLUGIN_MANUFACTURER_CODE Chpr
     PLUGIN_CODE Chp1
     PRODUCT_NAME "Chopper"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/chopper-icon.png"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/chopper-icon.png"
     IS_SYNTH TRUE
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE

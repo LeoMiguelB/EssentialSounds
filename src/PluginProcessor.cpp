@@ -117,6 +117,18 @@ void SamplingPluginAudioProcessor::processBlock (juce::AudioBuffer<float>& buffe
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
 
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+        {
+            if (auto bpm = pos->getBpm())
+            {
+                if (*bpm > 0.0)
+                    hostBpm.store (*bpm, std::memory_order_release);
+            }
+        }
+    }
+
     midiCollector.removeNextBlockOfMessages (midiMessages, buffer.getNumSamples());
 
     // Inspect incoming MIDI CC / MMC SysEx for hardware transport buttons (Play/Stop/Loop/Record->Arm)
@@ -197,6 +209,9 @@ void SamplingPluginAudioProcessor::getStateInformation (juce::MemoryBlock& destD
     root.setProperty ("stretchPitchSt", st.pitchSemitones, nullptr);
     root.setProperty ("sampleBpm", sessionState.getSampleBpm(), nullptr);
     root.setProperty ("velocitySensitive", sessionState.isVelocitySensitive(), nullptr);
+    root.setProperty ("globalEndBehavior", static_cast<int> (sessionState.getGlobalEndBehavior()), nullptr);
+    root.setProperty ("declickMode", static_cast<int> (sessionState.getDeclickMode()), nullptr);
+    root.setProperty ("browserFolder", sessionState.getBrowserFolder(), nullptr);
 
     const auto& vc = sessionState.getInputViewConfig();
     root.setProperty ("inputViewMode", static_cast<int> (vc.mode), nullptr);
@@ -283,6 +298,9 @@ void SamplingPluginAudioProcessor::setStateInformation (const void* data, int si
     sessionState.setGlobalStretch (st);
     sessionState.setSampleBpm (static_cast<double> (root.getProperty ("sampleBpm", 120.0)));
     sessionState.setVelocitySensitive (static_cast<bool> (root.getProperty ("velocitySensitive", true)));
+    sessionState.setGlobalEndBehavior (static_cast<ChopEndBehavior> (static_cast<uint8_t> (static_cast<int> (root.getProperty ("globalEndBehavior", 0)))));
+    sessionState.setDeclickMode (static_cast<DeclickMode> (static_cast<uint8_t> (static_cast<int> (root.getProperty ("declickMode", 1)))));
+    sessionState.setBrowserFolder (root.getProperty ("browserFolder").toString());
 
     InputViewConfig vc;
     vc.mode = static_cast<InputViewMode> (static_cast<int> (root.getProperty ("inputViewMode", 0)));

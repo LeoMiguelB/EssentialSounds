@@ -15,12 +15,16 @@ public:
     ChopInspectorStrip();
 
     void setChop (const Chop* chop, double sampleRate, PlaybackMode mode);
+    void setGlobalEndBehavior (ChopEndBehavior behavior);
+    void setDeclickMode (DeclickMode mode);
     void setLearnActive (bool active);
 
     void paint (juce::Graphics& g) override;
     void resized() override;
 
     std::function<void (const Chop&)> onChopEdited;
+    std::function<void (ChopEndBehavior)> onGlobalEndBehaviorChanged;
+    std::function<void (DeclickMode)> onDeclickModeChanged;
     std::function<void (bool)> onLearnKeyToggled;
 
 private:
@@ -36,6 +40,8 @@ private:
     Chop currentChop;
     double currentSampleRate = 44100.0;
     PlaybackMode currentMode = PlaybackMode::Chop;
+    ChopEndBehavior globalEndBehavior = ChopEndBehavior::StopAtRegion;
+    DeclickMode declickMode = DeclickMode::Soft;
     bool learnActive = false;
 
     // 4 Rotary ADSR knobs
@@ -57,9 +63,12 @@ private:
     juce::TextButton monoButton { "Mono" };
     juce::TextButton polyButton { "Poly" };
 
-    // End behavior (Stop at Region vs Play Through)
+    // End behavior (Stop at Region vs Play Through) & Declick (Off | Soft | Smooth)
     juce::TextButton stopAtRegionButton { "Region" };
     juce::TextButton playThroughButton { "Play Thru" };
+    juce::TextButton declickOffButton { "Off" };
+    juce::TextButton declickSoftButton { "Soft" };
+    juce::TextButton declickSmoothButton { "Smooth" };
 
     // Key map
     juce::TextButton learnKeyButton { "Learn Key" };

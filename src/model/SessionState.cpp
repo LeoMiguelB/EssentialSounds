@@ -118,7 +118,7 @@ uint32_t SessionState::addChop (int startSample, int endSample, int assignedNote
     const int clampedEnd = juce::jlimit (clampedStart, maxSample, endSample);
 
     auto updated = chops;
-    Chop c;
+    Chop c = defaultChopSettings;
     c.id = nextChopId++;
     c.startSample = clampedStart;
     c.endSample = (clampedEnd > clampedStart) ? clampedEnd : maxSample;
@@ -153,6 +153,32 @@ void SessionState::updateChop (const Chop& updatedChop)
         return;
 
     pushUndoableEdit (std::move (next), selectedChopId, "Edit Chop");
+}
+
+void SessionState::applyChopSettingsToAll (const Chop& settings)
+{
+    defaultChopSettings.gainDb = settings.gainDb;
+    defaultChopSettings.pitchSemitones = settings.pitchSemitones;
+    defaultChopSettings.adsr = settings.adsr;
+    defaultChopSettings.reverse = settings.reverse;
+    defaultChopSettings.playbackBehavior = settings.playbackBehavior;
+    defaultChopSettings.voiceMode = settings.voiceMode;
+
+    if (chops.empty())
+        return;
+
+    auto next = chops;
+    for (auto& c : next)
+    {
+        c.gainDb = settings.gainDb;
+        c.pitchSemitones = settings.pitchSemitones;
+        c.adsr = settings.adsr;
+        c.reverse = settings.reverse;
+        c.playbackBehavior = settings.playbackBehavior;
+        c.voiceMode = settings.voiceMode;
+    }
+
+    pushUndoableEdit (std::move (next), selectedChopId, "Update All Chops");
 }
 
 void SessionState::deleteChop (uint32_t id)
@@ -195,12 +221,23 @@ void SessionState::remapChopToNote (uint32_t id, int newMidiNote)
 
 void SessionState::replaceAllChops (std::vector<Chop> newChops, const juce::String& actionName)
 {
+    const bool inheritDefaults = (actionName.startsWith ("Set Slicer") || actionName == "Live Slice");
     for (auto& c : newChops)
     {
         if (c.id == 0)
             c.id = nextChopId++;
         else if (c.id >= nextChopId)
             nextChopId = c.id + 1;
+
+        if (inheritDefaults)
+        {
+            c.gainDb = defaultChopSettings.gainDb;
+            c.pitchSemitones = defaultChopSettings.pitchSemitones;
+            c.adsr = defaultChopSettings.adsr;
+            c.reverse = defaultChopSettings.reverse;
+            c.playbackBehavior = defaultChopSettings.playbackBehavior;
+            c.voiceMode = defaultChopSettings.voiceMode;
+        }
     }
 
     const uint32_t nextSel = newChops.empty() ? 0 : newChops.front().id;
@@ -379,6 +416,31 @@ void SessionState::setVelocitySensitive (bool enabled)
     notify();
 }
 
+void SessionState::setGlobalEndBehavior (ChopEndBehavior behavior)
+{
+    if (globalEndBehavior == behavior)
+        return;
+
+    globalEndBehavior = behavior;
+    publishAudioSnapshot();
+    notify();
+}
+
+void SessionState::setDeclickMode (DeclickMode mode)
+{
+    if (declickMode == mode)
+        return;
+
+    declickMode = mode;
+    publishAudioSnapshot();
+    notify();
+}
+
+void SessionState::setBrowserFolder (const juce::String& path)
+{
+    browserFolder = path;
+}
+
 void SessionState::setInputViewConfig (const InputViewConfig& config)
 {
     inputViewConfig = config;
@@ -422,6 +484,8 @@ void SessionState::publishAudioSnapshot()
     snap->selectedChopId = selectedChopId;
     snap->keyboardRootNote = juce::jlimit (24, 96, (inputViewConfig.baseOctave + 1) * 12);
     snap->velocitySensitive = velocitySensitive;
+    snap->globalEndBehavior = globalEndBehavior;
+    snap->declickMode = declickMode;
     snap->globalStretch = globalStretch;
     snap->drumPads = drumPads;
     snap->selectedDrumPad = selectedDrumPad;

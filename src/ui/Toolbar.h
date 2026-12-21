@@ -18,6 +18,7 @@ public:
     void setArmed (bool armed);
     void setStretchSettings (const StretchSettings& settings);
     void setSampleBpm (double bpm);
+    void setHostBpm (double bpm);
     void setVelocitySensitive (bool enabled);
     void setPlaying (bool playing);
     void setLooping (bool looping);
@@ -34,6 +35,7 @@ public:
     std::function<void (float)> onStretchRatioChanged;
     std::function<void (float)> onGlobalPitchChanged;
     std::function<void (double)> onSampleBpmChanged;
+    std::function<void()> onSyncToDawClicked;
     std::function<void (bool)> onVelocitySensitiveToggled;
 
     void paint (juce::Graphics& g) override;
@@ -79,8 +81,10 @@ private:
     // Middle-right group
     juce::Label bpmLabel;
     juce::Slider bpmSlider;
+    SegmentButton syncBpmButton { "Sync" };
     juce::Label pitchLabel;
     juce::Slider pitchSlider;
+    double hostBpm = 0.0;
     juce::Label stretchLabel;
     juce::Label ratioLabel;
     SegmentButton varispeedButton { "Varispeed" };

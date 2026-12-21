@@ -278,6 +278,67 @@ void testVoiceEngineRegions()
     engine.renderAdd (ptBuf, 0, 12000, regSnap.get());
     check (std::abs (ptBuf.getSample (0, 11500)) < 1e-3f,
            "StopAtRegion stops playback after chop end marker");
+
+    // Global End Behavior = PlayThrough applies to ALL chops (even unselected chops after Set Slicer!)
+    state.setGlobalEndBehavior (ChopEndBehavior::PlayThrough);
+    const auto globalPtSnap = state.getAudioSnapshot();
+    engine.reset();
+    juce::MidiBuffer note1Midi;
+    note1Midi.addEvent (juce::MidiMessage::noteOn (1, 37, 1.0f), 0); // Chop 1 [10000, 20000] (val 0.3 -> next 0.6)
+    engine.handleMidi (note1Midi, globalPtSnap.get());
+    ptBuf.clear();
+    engine.renderAdd (ptBuf, 0, 12000, globalPtSnap.get());
+    check (std::abs (ptBuf.getSample (0, 11000) - 0.6f) < 0.05f,
+           "Global PlayThrough applies to unselected chops past their region");
+
+    // Re-triggering the same note in Poly + PlayThrough cuts off its previous tail instead of stacking
+    Chop polyPt = state.getChops()[1];
+    polyPt.voiceMode = VoiceMode::Poly;
+    state.applyChopSettingsToAll (polyPt);
+    const auto polyPtSnap = state.getAudioSnapshot();
+    engine.reset();
+    engine.handleMidi (note1Midi, polyPtSnap.get());
+    ptBuf.clear();
+    engine.renderAdd (ptBuf, 0, 2048, polyPtSnap.get());
+    engine.handleMidi (note1Midi, polyPtSnap.get()); // re-trigger same note
+    ptBuf.clear();
+    engine.renderAdd (ptBuf, 0, 2048, polyPtSnap.get());
+    check (std::abs (ptBuf.getSample (0, 1500) - 0.3f) < 0.05f,
+           "Poly + PlayThrough re-trigger cuts off previous same-note tail cleanly");
+
+    // Declick Smooth bleeds gently past chop end marker (vs Off stops at end)
+    state.setGlobalEndBehavior (ChopEndBehavior::StopAtRegion);
+    state.setDeclickMode (DeclickMode::Smooth);
+    Chop regCh = state.getChops()[0]; // [0, 10000] (val 0.1)
+    regCh.adsr.attackMs = 0.5f;
+    regCh.adsr.releaseMs = 2.0f;
+    state.applyChopSettingsToAll (regCh);
+    const auto smoothSnap = state.getAudioSnapshot();
+    engine.reset();
+    engine.handleMidi (ptMidi, smoothSnap.get());
+    ptBuf.clear();
+    engine.renderAdd (ptBuf, 0, 11000, smoothSnap.get());
+    check (std::abs (ptBuf.getSample (0, 10200)) > 0.01f,
+           "Declick Smooth bleeds past chop end marker with smooth fade");
+    state.setDeclickMode (DeclickMode::Soft);
+
+    // applyChopSettingsToAll propagates shaping/playback settings to every chop & new Set Slicer chops
+    Chop tmpl = state.getChops()[0];
+    tmpl.reverse = true;
+    tmpl.playbackBehavior = ChopPlaybackBehavior::Hold;
+    tmpl.voiceMode = VoiceMode::Poly;
+    tmpl.gainDb = -6.0f;
+    state.applyChopSettingsToAll (tmpl);
+    check (state.getChops().back().reverse
+           && state.getChops().back().playbackBehavior == ChopPlaybackBehavior::Hold
+           && state.getChops().back().voiceMode == VoiceMode::Poly
+           && std::abs (state.getChops().back().gainDb - (-6.0f)) < 0.01f,
+           "applyChopSettingsToAll propagates to all existing chops");
+
+    auto resliced = SetSlicer::sliceEqual (40000, 0, 40000, 4, 36);
+    state.replaceAllChops (resliced, "Set Slicer (4 equal)");
+    check (state.getChops().back().reverse && state.getChops().back().playbackBehavior == ChopPlaybackBehavior::Hold,
+           "Set Slicer inherits global chop settings");
 }
 
 void testEditorKeybindsAndAutoDisarm()

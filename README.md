@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/chopper-icon.png" alt="Chopper Logo" width="128" height="128" />
+</p>
+
 # Chopper
 
 **Chopper** is a keyboard-first, CLAP-first sampling and drum instrument built in **C++20 / JUCE 8** (`CLAP`, `VST3`, `Standalone`). It is designed for chopping full audio tracks, playing them with either a **MIDI piano (`25 / 49 / 61 / 88` keys)** or **computer (QWERTY) keyboard**, reading bass/chord/melody notes via a built-in spectrogram, and building kits on a **4×4 (16-slot) drum grid**.
