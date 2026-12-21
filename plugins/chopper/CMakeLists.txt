@@ -74,10 +74,6 @@ target_sources(SamplingPlugin
         src/ui/QwertyKeyboardView.h
         src/ui/SpectrumInspectorView.cpp
         src/ui/SpectrumInspectorView.h
-        src/ui/DrumGridView.cpp
-        src/ui/DrumGridView.h
-        src/ui/DrumPadInspectorStrip.cpp
-        src/ui/DrumPadInspectorStrip.h
 )
 
 clap_juce_extensions_plugin(

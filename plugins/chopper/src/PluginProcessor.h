@@ -54,7 +54,6 @@ public:
 
     // Sample loading & analysis (message thread)
     void loadSampleFile (const juce::File& file, bool preserveExistingChops = false);
-    void loadDrumPadFile (int slotIndex, const juce::File& file);
     SessionState& getSessionState() noexcept { return sessionState; }
     const SessionState& getSessionState() const noexcept { return sessionState; }
 

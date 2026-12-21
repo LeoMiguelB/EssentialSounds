@@ -42,8 +42,6 @@ private:
     {
         bool active = false;
         uint32_t chopId = 0;
-        int drumPadIndex = -1; // -1 = Sampler chop, 0..15 = Drum pad
-        ChokeGroup chokeGroup = ChokeGroup::None;
         int midiNote = -1;
         uint64_t ageCounter = 0;
 
@@ -68,7 +66,6 @@ private:
     };
 
     void noteOn (int midiNote, float velocity, const AudioSnapshot& snapshot) noexcept;
-    void noteOnDrum (int midiNote, float velocity, const AudioSnapshot& snapshot) noexcept;
     void noteOff (int midiNote) noexcept;
     void triggerVoice (Voice& v,
                        int voiceIndex,

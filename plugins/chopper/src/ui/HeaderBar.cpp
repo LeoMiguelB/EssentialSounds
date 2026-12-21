@@ -68,8 +68,6 @@ int measurePillWidth (const juce::String& text, const juce::Font& font, int padd
 HeaderBar::HeaderBar()
 {
     loadFileBtn.onClick = [this]() { if (onLoadFileClicked) onLoadFileClicked(); };
-    samplerModeBtn.onClick = [this]() { if (onAppModeChanged) onAppModeChanged (AppMode::Sampler); };
-    drumsModeBtn.onClick   = [this]() { if (onAppModeChanged) onAppModeChanged (AppMode::Drums); };
     undoBtn.onClick = [this]() { if (onUndoClicked) onUndoClicked(); };
     redoBtn.onClick = [this]() { if (onRedoClicked) onRedoClicked(); };
     midiBtn.onClick = [this]() { if (onInputViewModeChanged) onInputViewModeChanged (InputViewMode::MidiPiano); };
@@ -86,23 +84,12 @@ HeaderBar::HeaderBar()
             onSpectrumToggled (spectrumOpen);
     };
 
-    for (auto* b : { &loadFileBtn, &samplerModeBtn, &drumsModeBtn, &undoBtn, &redoBtn, &midiBtn, &qwertyBtn, &k25Btn, &k49Btn, &k61Btn, &k88Btn, &spectrumBtn })
+    for (auto* b : { &loadFileBtn, &undoBtn, &redoBtn, &midiBtn, &qwertyBtn, &k25Btn, &k49Btn, &k61Btn, &k88Btn, &spectrumBtn })
         addAndMakeVisible (b);
 
     undoBtn.setEnabled (false);
     redoBtn.setEnabled (false);
     refreshButtonStyles();
-}
-
-void HeaderBar::setAppMode (AppMode mode)
-{
-    if (appMode == mode)
-        return;
-
-    appMode = mode;
-    spectrumBtn.setEnabled (appMode == AppMode::Sampler);
-    refreshButtonStyles();
-    repaint();
 }
 
 void HeaderBar::setFileName (const juce::String& name)
@@ -152,8 +139,6 @@ void HeaderBar::setSpectrumOpen (bool open)
 void HeaderBar::refreshButtonStyles()
 {
     styleHeaderBtn (loadFileBtn, false);
-    styleHeaderBtn (samplerModeBtn, appMode == AppMode::Sampler);
-    styleHeaderBtn (drumsModeBtn, appMode == AppMode::Drums);
     styleHeaderBtn (undoBtn, false);
     styleHeaderBtn (redoBtn, false);
     styleHeaderBtn (midiBtn, viewConfig.mode == InputViewMode::MidiPiano);
@@ -162,7 +147,7 @@ void HeaderBar::refreshButtonStyles()
     styleHeaderBtn (k49Btn, viewConfig.midiKeyCount == 49);
     styleHeaderBtn (k61Btn, viewConfig.midiKeyCount == 61);
     styleHeaderBtn (k88Btn, viewConfig.midiKeyCount == 88);
-    styleHeaderBtn (spectrumBtn, spectrumOpen && appMode == AppMode::Sampler);
+    styleHeaderBtn (spectrumBtn, spectrumOpen);
 }
 
 juce::String HeaderBar::getKeyBadgeText() const
@@ -181,10 +166,8 @@ void HeaderBar::resized()
     const int h = 28;
     const int y = (getHeight() - h) / 2;
 
-    // Mode switch & native OS Load File button right after brand label
-    samplerModeBtn.setBounds (122, y, 68, h);
-    drumsModeBtn.setBounds (190, y, 60, h);
-    loadFileBtn.setBounds (258, y, 72, h);
+    // Native OS Load File button right after brand label
+    loadFileBtn.setBounds (122, y, 72, h);
 
     int rx = getWidth() - 14;
 
@@ -269,16 +252,6 @@ void HeaderBar::paint (juce::Graphics& g)
     leftX = loadFileBtn.getRight() + 12;
 
     const int maxLeftRightEdge = undoBtn.getX() - 12;
-
-    if (appMode == AppMode::Drums)
-    {
-        const auto badgeFont = makeFont (10.5f, true);
-        const juce::String drumLabel = "16-SLOT DRUM KIT";
-        const int dw = measurePillWidth (drumLabel, badgeFont, 10);
-        if (leftX + dw <= maxLeftRightEdge)
-            drawPill (g, leftX, centerY, pillHeight, drumLabel, kPillBg, kBorder, kTextMuted, badgeFont, 10);
-        return;
-    }
 
     const bool hasSample = fileName.isNotEmpty();
     const juce::String fileDisplay = hasSample ? fileName : "No sample loaded";

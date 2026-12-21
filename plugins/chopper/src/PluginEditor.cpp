@@ -26,8 +26,6 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
     addChildComponent (timelineView);
     addChildComponent (spectrumView);
     addChildComponent (chopInspector);
-    addChildComponent (drumGridView);
-    addChildComponent (drumPadInspector);
     addChildComponent (midiPianoView);
     addChildComponent (qwertyView);
 
@@ -38,32 +36,12 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
     // never drops global shortcuts (Space, arrows, Ctrl+Z, etc.).
     for (auto* c : std::initializer_list<juce::Component*> {
              &headerBar, &toolbar, &emptyStateView, &timelineView,
-             &spectrumView, &chopInspector, &drumGridView, &drumPadInspector,
-             &midiPianoView, &qwertyView })
+             &spectrumView, &chopInspector, &midiPianoView, &qwertyView })
     {
         c->addKeyListener (this);
     }
 
     // Header callbacks
-    headerBar.onAppModeChanged = [this] (AppMode mode)
-    {
-        if (mode == AppMode::Drums && armedLiveSlice)
-        {
-            armedLiveSlice = false;
-            liveSlice.reset();
-            toolbar.setArmed (false);
-            timelineView.setArmed (false);
-            qwertyView.setArmed (false);
-        }
-        learnKeyMode = false;
-        midiPianoView.setLearnMode (false);
-        chopInspector.setLearnActive (false);
-        drumPadInspector.setLearnActive (false);
-        audioProcessor.stopSourcePlayback();
-        audioProcessor.getSessionState().setAppMode (mode);
-        DiagnosticsLog::instance().log (LogCategory::Ui,
-            mode == AppMode::Drums ? "AppMode -> Drums" : "AppMode -> Sampler");
-    };
     headerBar.onUndoClicked = [this]() { audioProcessor.getSessionState().undo(); };
     headerBar.onRedoClicked = [this]() { audioProcessor.getSessionState().redo(); };
     headerBar.onInputViewModeChanged = [this] (InputViewMode mode)
@@ -88,40 +66,27 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
     headerBar.onLoadFileClicked = [this]()
     {
         auto& state = audioProcessor.getSessionState();
-        const bool isDrums = (state.getAppMode() == AppMode::Drums);
         const auto lastDir = state.getBrowserFolder();
         const juce::File startDir = (lastDir.isNotEmpty() && juce::File (lastDir).isDirectory())
                                         ? juce::File (lastDir)
                                         : juce::File::getSpecialLocation (juce::File::userMusicDirectory);
 
         fileChooser = std::make_unique<juce::FileChooser> (
-            isDrums ? "Select Drum Sample for Selected Pad" : "Select Audio Sample",
+            "Select Audio Sample",
             startDir,
             "*.wav;*.flac;*.mp3;*.aiff;*.aif");
 
         fileChooser->launchAsync (juce::FileBrowserComponent::openMode
                                       | juce::FileBrowserComponent::canSelectFiles,
-                                  [this, isDrums] (const juce::FileChooser& chooser)
+                                  [this] (const juce::FileChooser& chooser)
         {
             const auto chosen = chooser.getResult();
             if (! chosen.existsAsFile())
                 return;
 
-            auto& st = audioProcessor.getSessionState();
-            st.setBrowserFolder (chosen.getParentDirectory().getFullPathName());
-
-            if (isDrums)
-            {
-                audioProcessor.loadDrumPadFile (st.getSelectedDrumPadIndex(), chosen);
-                DiagnosticsLog::instance().log (LogCategory::Ui,
-                    "OS Picker load drum pad " + juce::String (st.getSelectedDrumPadIndex() + 1) + ": " + chosen.getFileName());
-            }
-            else
-            {
-                audioProcessor.loadSampleFile (chosen);
-                DiagnosticsLog::instance().log (LogCategory::Ui,
-                    "OS Picker load sample: " + chosen.getFileName());
-            }
+            audioProcessor.getSessionState().setBrowserFolder (chosen.getParentDirectory().getFullPathName());
+            audioProcessor.loadSampleFile (chosen);
+            DiagnosticsLog::instance().log (LogCategory::Ui, "OS Picker load sample: " + chosen.getFileName());
         });
     };
 
@@ -353,76 +318,17 @@ SamplingPluginAudioProcessorEditor::SamplingPluginAudioProcessorEditor (Sampling
         midiPianoView.setLearnMode (active);
     };
 
-    // Drum grid & pad inspector callbacks
-    drumGridView.onPadSelected = [this] (int slotIndex)
-    {
-        audioProcessor.getSessionState().selectDrumPad (slotIndex);
-    };
-    drumGridView.onPadRenameRequested = [this] (int slotIndex)
-    {
-        audioProcessor.getSessionState().selectDrumPad (slotIndex);
-        drumPadInspector.focusNameEditor();
-    };
-    drumGridView.onPadSwapped = [this] (int fromSlot, int toSlot)
-    {
-        audioProcessor.getSessionState().swapDrumPads (fromSlot, toSlot);
-        DiagnosticsLog::instance().log (LogCategory::Ui,
-            "Swapped drum pads: slot " + juce::String (fromSlot + 1) + " <-> slot " + juce::String (toSlot + 1));
-    };
-    drumGridView.onFileDroppedOnPad = [this] (int slotIndex, const juce::File& file)
-    {
-        audioProcessor.getSessionState().selectDrumPad (slotIndex);
-        audioProcessor.loadDrumPadFile (slotIndex, file);
-    };
-    drumGridView.onPadMuteToggled = [this] (int slotIndex, bool muted)
-    {
-        auto& state = audioProcessor.getSessionState();
-        if (const auto* pad = state.getDrumPad (slotIndex))
-        {
-            DrumPad updated = *pad;
-            updated.muted = muted;
-            state.updateDrumPad (slotIndex, updated);
-        }
-    };
-    drumGridView.onPadSoloToggled = [this] (int slotIndex, bool soloed)
-    {
-        auto& state = audioProcessor.getSessionState();
-        if (const auto* pad = state.getDrumPad (slotIndex))
-        {
-            DrumPad updated = *pad;
-            updated.soloed = soloed;
-            state.updateDrumPad (slotIndex, updated);
-        }
-    };
-
-    drumPadInspector.onPadEdited = [this] (const DrumPad& updated)
-    {
-        audioProcessor.getSessionState().updateDrumPad (updated.slotIndex, updated);
-    };
-    drumPadInspector.onLearnKeyToggled = [this] (bool active)
-    {
-        learnKeyMode = active;
-        midiPianoView.setLearnMode (active);
-    };
-    drumPadInspector.onClearSlotClicked = [this] (int slotIndex)
-    {
-        audioProcessor.getSessionState().clearDrumPad (slotIndex);
-    };
-
     // Adaptive MIDI piano & QWERTY views
     midiPianoView.onNoteOn = [this] (int note) { handleNoteOnInput (note); };
     midiPianoView.onNoteOff = [this] (int note) { handleNoteOffInput (note); };
     midiPianoView.onKeyClickedForLearn = [this] (int note)
     {
         auto& state = audioProcessor.getSessionState();
-        if (state.getAppMode() == AppMode::Drums)
-            state.remapDrumPadToNote (state.getSelectedDrumPadIndex(), note);
-        else if (const auto* sel = state.getSelectedChop())
+        if (const auto* sel = state.getSelectedChop())
             state.remapChopToNote (sel->id, note);
         learnKeyMode = false;
         midiPianoView.setLearnMode (false);
         chopInspector.setLearnActive (false);
-        drumPadInspector.setLearnActive (false);
     };
 
     qwertyView.onNoteOn = [this] (int note) { handleNoteOnInput (note); };
@@ -453,8 +359,7 @@ SamplingPluginAudioProcessorEditor::~SamplingPluginAudioProcessorEditor()
     stopTimer();
     for (auto* c : std::initializer_list<juce::Component*> {
              &headerBar, &toolbar, &emptyStateView, &timelineView,
-             &spectrumView, &chopInspector, &drumGridView, &drumPadInspector,
-             &midiPianoView, &qwertyView })
+             &spectrumView, &chopInspector, &midiPianoView, &qwertyView })
     {
         c->removeKeyListener (this);
     }
@@ -468,17 +373,7 @@ void SamplingPluginAudioProcessorEditor::handleNoteOnInput (int midiNote)
     midiPianoView.setNoteActive (midiNote, true);
     qwertyView.setNoteActive (midiNote, true);
 
-    auto& state = audioProcessor.getSessionState();
-    if (learnKeyMode && state.getAppMode() == AppMode::Drums)
-    {
-        state.remapDrumPadToNote (state.getSelectedDrumPadIndex(), midiNote);
-        learnKeyMode = false;
-        midiPianoView.setLearnMode (false);
-        drumPadInspector.setLearnActive (false);
-        return;
-    }
-
-    if (armedLiveSlice && state.getAppMode() == AppMode::Sampler)
+    if (armedLiveSlice)
     {
         auto& state = audioProcessor.getSessionState();
         if (const auto sample = state.getSample())
@@ -596,19 +491,16 @@ void SamplingPluginAudioProcessorEditor::timerCallback()
 void SamplingPluginAudioProcessorEditor::syncFromProcessor()
 {
     auto& state = audioProcessor.getSessionState();
-    const bool isDrums = (state.getAppMode() == AppMode::Drums);
     const auto sample = state.getSample();
     const bool hasSample = (sample != nullptr);
     const auto& viewCfg = state.getInputViewConfig();
 
-    headerBar.setAppMode (state.getAppMode());
     headerBar.setFileName (hasSample ? sample->file.getFileName() : juce::String {});
     headerBar.setKeyStatus (audioProcessor.getKeyStatus(), audioProcessor.getDetectedKeyLabel());
     headerBar.setUndoRedoEnabled (state.canUndo(), state.canRedo());
     headerBar.setInputViewConfig (viewCfg);
     headerBar.setSpectrumOpen (spectrumOpen);
 
-    toolbar.setVisible (! isDrums);
     toolbar.setPlaybackMode (state.getPlaybackMode());
     toolbar.setArmed (armedLiveSlice);
     toolbar.setStretchSettings (state.getGlobalStretch());
@@ -617,60 +509,33 @@ void SamplingPluginAudioProcessorEditor::syncFromProcessor()
     toolbar.setPlaying (audioProcessor.isSourcePlaying());
     toolbar.setLooping (audioProcessor.isSourceLooping());
 
-    emptyStateView.setVisible (! isDrums && ! hasSample);
-    emptyStateView.setErrorMessage ((! isDrums && hasSample) ? juce::String {} : audioProcessor.getLastLoadError());
+    emptyStateView.setVisible (! hasSample);
+    emptyStateView.setErrorMessage (hasSample ? juce::String {} : audioProcessor.getLastLoadError());
 
-    timelineView.setVisible (! isDrums && hasSample);
+    timelineView.setVisible (hasSample);
     timelineView.setSample (sample);
     timelineView.setChops (state.getChops(), state.getSelectedChopId());
     timelineView.setWarpMarkers (state.getWarpMarkers());
     timelineView.setWarpLocked (warpLocked);
     timelineView.setArmed (armedLiveSlice);
 
-    spectrumView.setVisible (! isDrums && hasSample && spectrumOpen);
+    spectrumView.setVisible (hasSample && spectrumOpen);
     spectrumView.setSpectrumCache (audioProcessor.getSpectrumCache());
 
-    chopInspector.setVisible (! isDrums && hasSample && ! spectrumOpen);
+    chopInspector.setVisible (hasSample && ! spectrumOpen);
     chopInspector.setGlobalEndBehavior (state.getGlobalEndBehavior());
     chopInspector.setDeclickMode (state.getDeclickMode());
     chopInspector.setChop (state.getSelectedChop(),
                            hasSample ? sample->sourceSampleRate : 44100.0,
                            state.getPlaybackMode());
 
-    drumGridView.setVisible (isDrums);
-    drumGridView.setDrumPads (state.getDrumPads(), state.getSelectedDrumPadIndex());
-
-    drumPadInspector.setVisible (isDrums);
-    drumPadInspector.setDrumPad (state.getSelectedDrumPad());
-
-    const bool showKeyboard = isDrums || hasSample;
     const bool isQwerty = (viewCfg.mode == InputViewMode::Qwerty);
-    midiPianoView.setVisible (showKeyboard && ! isQwerty);
+    midiPianoView.setVisible (hasSample && ! isQwerty);
     midiPianoView.setConfig (viewCfg);
-    qwertyView.setVisible (showKeyboard && isQwerty);
+    midiPianoView.setChops (state.getChops(), state.getSelectedChopId(), state.getPlaybackMode());
 
-    if (isDrums)
-    {
-        std::vector<Chop> drumProxy;
-        const auto& pads = state.getDrumPads();
-        for (const auto& p : pads)
-        {
-            if (! p.hasSample())
-                continue;
-            Chop proxy;
-            proxy.id = static_cast<uint32_t> (p.slotIndex + 1);
-            proxy.assignedNote = p.assignedNote;
-            drumProxy.push_back (proxy);
-        }
-        const uint32_t selId = static_cast<uint32_t> (state.getSelectedDrumPadIndex() + 1);
-        midiPianoView.setChops (drumProxy, selId, PlaybackMode::Chop);
-        qwertyView.setChops (drumProxy, selId, PlaybackMode::Chop);
-    }
-    else
-    {
-        midiPianoView.setChops (state.getChops(), state.getSelectedChopId(), state.getPlaybackMode());
-        qwertyView.setChops (state.getChops(), state.getSelectedChopId(), state.getPlaybackMode());
-    }
+    qwertyView.setVisible (hasSample && isQwerty);
+    qwertyView.setChops (state.getChops(), state.getSelectedChopId(), state.getPlaybackMode());
 
     resized();
     repaint();
@@ -696,23 +561,11 @@ void SamplingPluginAudioProcessorEditor::resized()
 {
     auto bounds = getLocalBounds();
     headerBar.setBounds (bounds.removeFromTop (HeaderBar::preferredHeight));
-
-    const bool isDrums = (audioProcessor.getSessionState().getAppMode() == AppMode::Drums);
-    const bool isQwerty = (audioProcessor.getSessionState().getInputViewConfig().mode == InputViewMode::Qwerty);
-    const int kbdHeight = isQwerty ? 172 : 154;
-
-    if (isDrums)
-    {
-        auto kbdArea = bounds.removeFromBottom (kbdHeight).reduced (16, 8);
-        midiPianoView.setBounds (kbdArea);
-        qwertyView.setBounds (kbdArea);
-        drumPadInspector.setBounds (bounds.removeFromBottom (DrumPadInspectorStrip::preferredHeight).reduced (16, 6));
-        drumGridView.setBounds (bounds.reduced (16, 10));
-        return;
-    }
-
     toolbar.setBounds (bounds.removeFromTop (Toolbar::preferredHeight));
     emptyStateView.setBounds (bounds);
+
+    const bool isQwerty = (audioProcessor.getSessionState().getInputViewConfig().mode == InputViewMode::Qwerty);
+    const int kbdHeight = isQwerty ? 172 : 154;
 
     auto kbdArea = bounds.removeFromBottom (kbdHeight).reduced (16, 8);
     midiPianoView.setBounds (kbdArea);
@@ -988,7 +841,6 @@ bool SamplingPluginAudioProcessorEditor::keyPressed (const juce::KeyPress& key, 
             learnKeyMode = false;
             midiPianoView.setLearnMode (false);
             chopInspector.setLearnActive (false);
-            drumPadInspector.setLearnActive (false);
             didCancel = true;
         }
         if (didCancel)

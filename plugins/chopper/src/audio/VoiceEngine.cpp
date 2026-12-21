@@ -52,111 +52,19 @@ void VoiceEngine::stopAllVoices() noexcept
 
 void VoiceEngine::handleMidi (const juce::MidiBuffer& midiMessages, const AudioSnapshot* snapshot) noexcept
 {
-    if (snapshot == nullptr)
-        return;
-
-    if (snapshot->appMode == AppMode::Sampler && (snapshot->sample == nullptr || snapshot->chops.empty()))
+    if (snapshot == nullptr || snapshot->sample == nullptr || snapshot->chops.empty())
         return;
 
     for (const auto metadata : midiMessages)
     {
         const auto msg = metadata.getMessage();
         if (msg.isNoteOn())
-        {
-            if (snapshot->appMode == AppMode::Drums)
-                noteOnDrum (msg.getNoteNumber(), msg.getFloatVelocity(), *snapshot);
-            else
-                noteOn (msg.getNoteNumber(), msg.getFloatVelocity(), *snapshot);
-        }
+            noteOn (msg.getNoteNumber(), msg.getFloatVelocity(), *snapshot);
         else if (msg.isNoteOff())
-        {
             noteOff (msg.getNoteNumber());
-        }
         else if (msg.isAllNotesOff() || msg.isAllSoundOff())
-        {
             stopAllVoices();
-        }
     }
-}
-
-void VoiceEngine::noteOnDrum (int midiNote, float velocity, const AudioSnapshot& snapshot) noexcept
-{
-    const DrumPad* targetPad = nullptr;
-    for (const auto& pad : snapshot.drumPads)
-    {
-        if (pad.assignedNote == midiNote)
-        {
-            targetPad = &pad;
-            break;
-        }
-    }
-
-    if (targetPad == nullptr || ! targetPad->hasSample())
-        return;
-
-    if (targetPad->muted)
-        return;
-
-    if (snapshot.anyDrumSoloed && ! targetPad->soloed)
-        return;
-
-    DiagnosticsLog::instance().pushAudioEvent (LogCategory::AudioMidi, midiNote,
-                                               1000 + targetPad->slotIndex,
-                                               targetPad->pitchSemitones);
-
-    // Choke groups: cut off any other active drum voice in the same non-None group.
-    if (targetPad->chokeGroup != ChokeGroup::None)
-    {
-        for (auto& v : voices)
-        {
-            if (v.active && v.drumPadIndex >= 0
-                && v.chokeGroup == targetPad->chokeGroup
-                && v.envStage != EnvStage::FastFade)
-            {
-                stealVoice (v);
-            }
-        }
-    }
-
-    const int voiceIdx = findFreeVoiceIndex();
-    auto& v = voices[static_cast<size_t> (voiceIdx)];
-    v = Voice {};
-    v.active = true;
-    v.chopId = 0;
-    v.drumPadIndex = targetPad->slotIndex;
-    v.chokeGroup = targetPad->chokeGroup;
-    v.midiNote = midiNote;
-    v.ageCounter = ++globalAge;
-    v.startSample = 0;
-    v.endSample = targetPad->asset->numSamples();
-    v.reverse = targetPad->reverse;
-    v.readPos = v.reverse ? static_cast<double> (v.endSample - 1) : 0.0;
-    v.behavior = targetPad->playbackBehavior;
-
-    // Punchy zero-latency varispeed playback for drum one-shots
-    v.totalPitchSt = juce::jlimit (-24.0f, 24.0f, targetPad->pitchSemitones);
-    const double srcRate = targetPad->asset->sourceSampleRate;
-    const double srRatio = (srcRate > 0.0 && hostSampleRate > 0.0) ? (srcRate / hostSampleRate) : 1.0;
-    v.stretchRatio = static_cast<float> (srRatio);
-    v.useSpectral = false;
-    v.playbackRate = srRatio * std::pow (2.0, static_cast<double> (v.totalPitchSt) / 12.0);
-
-    const float padGain = std::pow (10.0f, targetPad->gainDb / 20.0f);
-    const float velGain = snapshot.velocitySensitive ? juce::jlimit (0.05f, 1.0f, velocity) : 1.0f;
-    v.gainLinear = padGain * velGain;
-
-    const auto msToSamples = [this] (float ms) noexcept -> float
-    {
-        return juce::jmax (1.0f, static_cast<float> (hostSampleRate) * (ms * 0.001f));
-    };
-
-    v.sustainLevel = juce::jlimit (0.0f, 1.0f, targetPad->adsr.sustain);
-    v.attackInc = 1.0f / msToSamples (juce::jmax (0.5f, targetPad->adsr.attackMs));
-    v.decayDec = (1.0f - v.sustainLevel) / msToSamples (juce::jmax (1.0f, targetPad->adsr.decayMs));
-    v.releaseDec = 1.0f / msToSamples (juce::jmax (2.0f, targetPad->adsr.releaseMs));
-    v.fastFadeDec = 1.0f / msToSamples (kFastFadeMs);
-    v.envLevel = 0.0f;
-    v.envStage = EnvStage::Attack;
 }
 
 void VoiceEngine::noteOn (int midiNote, float velocity, const AudioSnapshot& snapshot) noexcept
@@ -437,40 +345,24 @@ void VoiceEngine::renderAdd (juce::AudioBuffer<float>& outputBuffer,
                              int numSamples,
                              const AudioSnapshot* snapshot) noexcept
 {
-    if (snapshot == nullptr)
+    if (snapshot == nullptr || snapshot->sample == nullptr)
+        return;
+
+    const auto& srcBuf = snapshot->sample->buffer;
+    const int srcChannels = srcBuf.getNumChannels();
+    const int srcLength = srcBuf.getNumSamples();
+    if (srcChannels <= 0 || srcLength <= 0)
         return;
 
     const int outChannels = outputBuffer.getNumChannels();
+    const float* srcL = srcBuf.getReadPointer (0);
+    const float* srcR = srcBuf.getReadPointer (srcChannels > 1 ? 1 : 0);
 
     for (int vi = 0; vi < kMaxVoices; ++vi)
     {
         auto& v = voices[static_cast<size_t> (vi)];
         if (! v.active)
             continue;
-
-        const SampleAsset* activeAsset = nullptr;
-        if (v.drumPadIndex >= 0 && v.drumPadIndex < kNumDrumPads)
-            activeAsset = snapshot->drumPads[static_cast<size_t> (v.drumPadIndex)].asset.get();
-        else
-            activeAsset = snapshot->sample.get();
-
-        if (activeAsset == nullptr)
-        {
-            v.active = false;
-            continue;
-        }
-
-        const auto& srcBuf = activeAsset->buffer;
-        const int srcChannels = srcBuf.getNumChannels();
-        const int srcLength = srcBuf.getNumSamples();
-        if (srcChannels <= 0 || srcLength <= 0)
-        {
-            v.active = false;
-            continue;
-        }
-
-        const float* srcL = srcBuf.getReadPointer (0);
-        const float* srcR = srcBuf.getReadPointer (srcChannels > 1 ? 1 : 0);
 
         if (v.useSpectral)
         {
@@ -596,7 +488,7 @@ void VoiceEngine::renderAdd (juce::AudioBuffer<float>& outputBuffer,
     uint64_t newestAge = 0;
     for (const auto& v : voices)
     {
-        if (v.active && v.drumPadIndex < 0
+        if (v.active
             && v.envStage != EnvStage::FastFade && v.envStage != EnvStage::Idle
             && v.ageCounter >= newestAge)
         {

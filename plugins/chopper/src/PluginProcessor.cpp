@@ -66,8 +66,7 @@ bool SamplingPluginAudioProcessor::isBusesLayoutSupported (const BusesLayout& la
 void SamplingPluginAudioProcessor::renderSourceTransport (juce::AudioBuffer<float>& buffer,
                                                           const AudioSnapshot* snapshot) noexcept
 {
-    if (! sourcePlaying.load (std::memory_order_acquire) || snapshot == nullptr
-        || snapshot->appMode != AppMode::Sampler || snapshot->sample == nullptr)
+    if (! sourcePlaying.load (std::memory_order_acquire) || snapshot == nullptr || snapshot->sample == nullptr)
         return;
 
     const auto& src = snapshot->sample->buffer;
@@ -194,8 +193,6 @@ void SamplingPluginAudioProcessor::getStateInformation (juce::MemoryBlock& destD
 {
     juce::ValueTree root ("ChopperSession");
     root.setProperty ("version", 2, nullptr);
-    root.setProperty ("appMode", static_cast<int> (sessionState.getAppMode()), nullptr);
-    root.setProperty ("selectedDrumPad", sessionState.getSelectedDrumPadIndex(), nullptr);
 
     if (const auto sample = sessionState.getSample())
         root.setProperty ("samplePath", sample->file.getFullPathName(), nullptr);
@@ -250,29 +247,6 @@ void SamplingPluginAudioProcessor::getStateInformation (juce::MemoryBlock& destD
     }
     root.appendChild (warpNode, nullptr);
 
-    juce::ValueTree drumsNode ("DrumPads");
-    for (const auto& p : sessionState.getDrumPads())
-    {
-        juce::ValueTree n ("Pad");
-        n.setProperty ("slotIndex", p.slotIndex, nullptr);
-        n.setProperty ("name", juce::String (p.name), nullptr);
-        n.setProperty ("filePath", juce::String (p.filePath), nullptr);
-        n.setProperty ("assignedNote", p.assignedNote, nullptr);
-        n.setProperty ("gainDb", p.gainDb, nullptr);
-        n.setProperty ("pitchSemitones", p.pitchSemitones, nullptr);
-        n.setProperty ("attackMs", p.adsr.attackMs, nullptr);
-        n.setProperty ("decayMs", p.adsr.decayMs, nullptr);
-        n.setProperty ("sustain", p.adsr.sustain, nullptr);
-        n.setProperty ("releaseMs", p.adsr.releaseMs, nullptr);
-        n.setProperty ("reverse", p.reverse, nullptr);
-        n.setProperty ("playbackBehavior", static_cast<int> (p.playbackBehavior), nullptr);
-        n.setProperty ("muted", p.muted, nullptr);
-        n.setProperty ("soloed", p.soloed, nullptr);
-        n.setProperty ("chokeGroup", static_cast<int> (p.chokeGroup), nullptr);
-        drumsNode.appendChild (n, nullptr);
-    }
-    root.appendChild (drumsNode, nullptr);
-
     if (auto xml = root.createXml())
         copyXmlToBinary (*xml, destData);
 }
@@ -287,8 +261,6 @@ void SamplingPluginAudioProcessor::setStateInformation (const void* data, int si
     if (! root.isValid() || (! root.hasType ("ChopperSession") && ! root.hasType ("SamplerSession")))
         return;
 
-    sessionState.setAppMode (static_cast<AppMode> (static_cast<int> (root.getProperty ("appMode", 0))));
-    sessionState.selectDrumPad (static_cast<int> (root.getProperty ("selectedDrumPad", 0)));
     sessionState.setPlaybackMode (static_cast<PlaybackMode> (static_cast<int> (root.getProperty ("playbackMode", 0))));
 
     StretchSettings st;
@@ -352,35 +324,6 @@ void SamplingPluginAudioProcessor::setStateInformation (const void* data, int si
     const auto samplePath = root.getProperty ("samplePath").toString();
     if (samplePath.isNotEmpty())
         loadSampleFile (juce::File (samplePath), true);
-
-    if (const auto drumsNode = root.getChildWithName ("DrumPads"); drumsNode.isValid())
-    {
-        for (int i = 0; i < drumsNode.getNumChildren(); ++i)
-        {
-            const auto n = drumsNode.getChild (i);
-            const int slot = juce::jlimit (0, kNumDrumPads - 1, static_cast<int> (n.getProperty ("slotIndex", i)));
-            DrumPad p;
-            p.slotIndex = slot;
-            p.name = n.getProperty ("name").toString().toStdString();
-            p.filePath = n.getProperty ("filePath").toString().toStdString();
-            p.assignedNote = static_cast<int> (n.getProperty ("assignedNote", 36 + slot));
-            p.gainDb = static_cast<float> (n.getProperty ("gainDb", 0.0));
-            p.pitchSemitones = static_cast<float> (n.getProperty ("pitchSemitones", 0.0));
-            p.adsr.attackMs = static_cast<float> (n.getProperty ("attackMs", 5.0));
-            p.adsr.decayMs = static_cast<float> (n.getProperty ("decayMs", 120.0));
-            p.adsr.sustain = static_cast<float> (n.getProperty ("sustain", 1.0));
-            p.adsr.releaseMs = static_cast<float> (n.getProperty ("releaseMs", 40.0));
-            p.reverse = static_cast<bool> (n.getProperty ("reverse", false));
-            p.playbackBehavior = static_cast<ChopPlaybackBehavior> (static_cast<int> (n.getProperty ("playbackBehavior", 1)));
-            p.muted = static_cast<bool> (n.getProperty ("muted", false));
-            p.soloed = static_cast<bool> (n.getProperty ("soloed", false));
-            p.chokeGroup = static_cast<ChokeGroup> (static_cast<uint8_t> (static_cast<int> (n.getProperty ("chokeGroup", 0))));
-            sessionState.updateDrumPad (slot, p);
-
-            if (! p.filePath.empty())
-                loadDrumPadFile (slot, juce::File (juce::String (p.filePath)));
-        }
-    }
 }
 
 void SamplingPluginAudioProcessor::sendUiNoteOn (int midiNote, float velocity)
@@ -510,29 +453,6 @@ void SamplingPluginAudioProcessor::loadSampleFile (const juce::File& file, bool 
             spectrumCache = std::move (cache);
             notifyStateChanged();
         });
-    });
-}
-
-void SamplingPluginAudioProcessor::loadDrumPadFile (int slotIndex, const juce::File& file)
-{
-    if (slotIndex < 0 || slotIndex >= kNumDrumPads)
-        return;
-
-    fileLoader.loadIndependentAsync (file, [this, slotIndex, file] (std::shared_ptr<const SampleAsset> asset, juce::String error)
-    {
-        if (asset == nullptr)
-        {
-            lastLoadError = "Drum pad " + juce::String (slotIndex + 1) + ": " + (error.isNotEmpty() ? error : "Could not load file.");
-            DiagnosticsLog::instance().log (LogCategory::ChopState, lastLoadError + " | " + file.getFullPathName());
-            notifyStateChanged();
-            return;
-        }
-
-        lastLoadError.clear();
-        sessionState.setDrumPadAsset (slotIndex, asset);
-        DiagnosticsLog::instance().log (LogCategory::ChopState,
-            "Drum pad " + juce::String (slotIndex + 1) + " loaded: " + asset->file.getFullPathName()
-            + " (" + juce::String (asset->durationSeconds(), 2) + "s)");
     });
 }
 

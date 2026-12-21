@@ -2,8 +2,6 @@
 
 #include "PluginProcessor.h"
 #include "ui/ChopInspectorStrip.h"
-#include "ui/DrumGridView.h"
-#include "ui/DrumPadInspectorStrip.h"
 #include "ui/EmptyStateView.h"
 #include "ui/HeaderBar.h"
 #include "ui/MidiPianoView.h"
@@ -48,8 +46,6 @@ private:
     TimelineView timelineView;
     SpectrumInspectorView spectrumView;
     ChopInspectorStrip chopInspector;
-    DrumGridView drumGridView;
-    DrumPadInspectorStrip drumPadInspector;
     MidiPianoView midiPianoView;
     QwertyKeyboardView qwertyView;
 

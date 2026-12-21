@@ -37,23 +37,6 @@ public:
     const std::vector<WarpMarker>& getWarpMarkers() const noexcept { return warpMarkers; }
     void setWarpMarkers (std::vector<WarpMarker> markers);
 
-    // App mode (one active mode per plugin instance: Sampler | Drums)
-    AppMode getAppMode() const noexcept { return appMode; }
-    void setAppMode (AppMode mode);
-
-    // Drum grid (fixed 4x4 = 16 slots)
-    const std::array<DrumPad, kNumDrumPads>& getDrumPads() const noexcept { return drumPads; }
-    const DrumPad* getDrumPad (int slotIndex) const noexcept;
-    const DrumPad* findDrumPadByNote (int midiNote) const noexcept;
-    int getSelectedDrumPadIndex() const noexcept { return selectedDrumPad; }
-    const DrumPad* getSelectedDrumPad() const noexcept { return getDrumPad (selectedDrumPad); }
-    void selectDrumPad (int slotIndex);
-    void setDrumPadAsset (int slotIndex, std::shared_ptr<const SampleAsset> asset);
-    void updateDrumPad (int slotIndex, const DrumPad& updated);
-    void clearDrumPad (int slotIndex);
-    void swapDrumPads (int slotA, int slotB);
-    void remapDrumPadToNote (int slotIndex, int newMidiNote);
-
     // Global settings
     PlaybackMode getPlaybackMode() const noexcept { return playbackMode; }
     void setPlaybackMode (PlaybackMode mode);
@@ -107,10 +90,6 @@ private:
     std::vector<WarpMarker> warpMarkers;
     uint32_t selectedChopId = 0;
     uint32_t nextChopId = 1;
-
-    AppMode appMode = AppMode::Sampler;
-    std::array<DrumPad, kNumDrumPads> drumPads {};
-    int selectedDrumPad = 0;
 
     PlaybackMode playbackMode = PlaybackMode::Chop;
     StretchSettings globalStretch;

@@ -2,27 +2,11 @@
 
 #include "model/SampleAsset.h"
 
-#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
-
-enum class AppMode
-{
-    Sampler,
-    Drums
-};
-
-enum class ChokeGroup : uint8_t
-{
-    None = 0,
-    A    = 1,
-    B    = 2
-};
-
-static constexpr int kNumDrumPads = 16;
 
 struct WarpMarker
 {
@@ -98,25 +82,6 @@ struct Chop
     std::optional<StretchSettings> stretchOverride;
 };
 
-struct DrumPad
-{
-    int slotIndex = 0;        // 0..15 (4x4 grid)
-    std::string name;         // Display name (defaults to file basename)
-    std::string filePath;     // Saved path for session persistence
-    std::shared_ptr<const SampleAsset> asset;
-    int assignedNote = 36;    // Default chromatic C2..D#3 (36..51)
-    float gainDb = 0.0f;
-    float pitchSemitones = 0.0f;
-    AdsrParams adsr;
-    bool reverse = false;
-    ChopPlaybackBehavior playbackBehavior = ChopPlaybackBehavior::Trigger;
-    bool muted = false;
-    bool soloed = false;
-    ChokeGroup chokeGroup = ChokeGroup::None;
-
-    bool hasSample() const noexcept { return asset != nullptr && asset->numSamples() > 0; }
-};
-
 enum class InputViewMode
 {
     MidiPiano,
@@ -134,7 +99,6 @@ struct InputViewConfig
 // Audio thread holds read-only std::shared_ptr<const AudioSnapshot>.
 struct AudioSnapshot
 {
-    AppMode appMode = AppMode::Sampler;
     std::shared_ptr<const SampleAsset> sample;
     std::vector<Chop> chops;
     PlaybackMode playbackMode = PlaybackMode::Chop;
@@ -144,8 +108,4 @@ struct AudioSnapshot
     ChopEndBehavior globalEndBehavior = ChopEndBehavior::StopAtRegion;
     DeclickMode declickMode = DeclickMode::Soft;
     StretchSettings globalStretch;
-
-    std::array<DrumPad, kNumDrumPads> drumPads {};
-    int selectedDrumPad = 0;
-    bool anyDrumSoloed = false;
 };

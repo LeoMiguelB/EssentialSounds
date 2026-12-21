@@ -21,14 +21,12 @@ public:
     HeaderBar();
     ~HeaderBar() override = default;
 
-    void setAppMode (AppMode mode);
     void setFileName (const juce::String& name);
     void setKeyStatus (KeyStatus status, const juce::String& keyLabel = {});
     void setUndoRedoEnabled (bool canUndo, bool canRedo);
     void setInputViewConfig (const InputViewConfig& config);
     void setSpectrumOpen (bool open);
 
-    std::function<void (AppMode)> onAppModeChanged;
     std::function<void()> onLoadFileClicked;
     std::function<void()> onUndoClicked;
     std::function<void()> onRedoClicked;
@@ -43,7 +41,6 @@ private:
     juce::String getKeyBadgeText() const;
     void refreshButtonStyles();
 
-    AppMode appMode = AppMode::Sampler;
     juce::String fileName;
     KeyStatus keyStatus = KeyStatus::Idle;
     juce::String keyLabel;
@@ -51,8 +48,6 @@ private:
     bool spectrumOpen = false;
 
     juce::TextButton loadFileBtn { "Load File" };
-    juce::TextButton samplerModeBtn { "Sampler" };
-    juce::TextButton drumsModeBtn { "Drums" };
     juce::TextButton undoBtn { "Undo" };
     juce::TextButton redoBtn { "Redo" };
     juce::TextButton midiBtn { "MIDI Piano" };
