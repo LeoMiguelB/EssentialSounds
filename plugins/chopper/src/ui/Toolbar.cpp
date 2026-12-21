@@ -247,6 +247,21 @@ Toolbar::Toolbar()
         addAndMakeVisible (c);
     }
 
+    chopModeButton.setTooltip ("Chop Mode: each key triggers its own chop slice (Tab to toggle).");
+    keyboardModeButton.setTooltip ("Keyboard Mode: play the selected chop chromatically across the keyboard (auto-disarms Live Slice).");
+    armButton.setTooltip ("Arm / Live Slice (Ctrl+R): play the track and tap keys to drop chop markers at the live playhead.");
+    setSlicerButton.setTooltip ("Set Slicer (Ctrl+G): slice by BPM-locked bars/beats or equal count (single-step undo).");
+    warpLockButton.setTooltip ("Lock inline Beat / Warp Grid flags on the timeline ruler to prevent accidental drags.");
+    velocityButton.setTooltip ("Velocity sensitivity: ON uses key velocity; OFF plays every chop at constant full volume.");
+    bpmSlider.setTooltip ("Sample BPM used by Set Slicer bar/beat divisions and DAW tempo Sync (double-click resets to 120).");
+    pitchSlider.setTooltip ("Global pitch shift in semitones for all chops (-24 to +24 st; double-click resets to 0).");
+    ratioLabel.setTooltip ("Current global time-stretch ratio (1.00x = original speed).");
+    varispeedButton.setTooltip ("Varispeed: classic tape/MPC resampling where pitch changes speed.");
+    spectralButton.setTooltip ("Spectral (Signalsmith Stretch): changes pitch while keeping chop length consistent.");
+    playButton.setTooltip ("Play source track (Space toggles Play / Stop).");
+    stopButton.setTooltip ("Stop source track, silence all playing chops, and reset playhead to 0:00 (Space / Enter).");
+    loopButton.setTooltip ("Loop source track playback (Ctrl+L).");
+
     updateButtonStates();
 }
 

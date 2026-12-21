@@ -122,6 +122,22 @@ DrumPadInspectorStrip::DrumPadInspectorStrip()
         addAndMakeVisible (c);
     }
 
+    nameEditor.setTooltip ("Rename the selected drum pad (double-click a pad on the grid to edit; Enter saves).");
+    gainSlider.setTooltip ("Pad volume in dB (-48 to +12 dB; double-click resets to 0 dB).");
+    pitchSlider.setTooltip ("Pad pitch shift in semitones (-24 to +24 st; double-click resets to 0 st).");
+    attackKnob.setTooltip ("Envelope Attack (ms): drag up/down, Shift for fine control, double-click to reset.");
+    decayKnob.setTooltip ("Envelope Decay (ms): time from peak down to Sustain level.");
+    sustainKnob.setTooltip ("Envelope Sustain (0–1): held level while a note is down.");
+    releaseKnob.setTooltip ("Envelope Release (ms): fade-out time after note ends.");
+    reverseBtn.setTooltip ("Reverse: play the drum hit backward.");
+    holdBtn.setTooltip ("Hold: pad stops (enters Release) when you release the key.");
+    triggerBtn.setTooltip ("Trigger: one tap plays the full drum hit (Space / Enter silences early).");
+    chokeNoneBtn.setTooltip ("Choke None: pad rings out freely and never cuts off or gets cut off by other pads.");
+    chokeABtn.setTooltip ("Choke Group A: triggering this pad immediately cuts off any other playing pad in Group A (e.g., Closed HH stops Open HH).");
+    chokeBBtn.setTooltip ("Choke Group B: independent cut-off group (e.g., tight overlapping 808s or percussion).");
+    learnKeyBtn.setTooltip ("Learn Key: click, then press any MIDI or QWERTY key to remap this pad (Esc cancels).");
+    clearSlotBtn.setTooltip ("Clear Slot: remove the sample from this pad while keeping its key assignment.");
+
     refreshStyles();
 }
 

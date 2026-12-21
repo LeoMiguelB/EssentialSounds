@@ -41,6 +41,15 @@ DrummerHeaderBar::DrummerHeaderBar()
     for (auto* b : { &loadPadBtn, &velBtn, &midiBtn, &qwertyBtn, &k25Btn, &k49Btn, &k61Btn, &k88Btn })
         addAndMakeVisible (b);
 
+    loadPadBtn.setTooltip ("Open your OS file picker to load a WAV, FLAC, MP3, or AIFF one-shot onto the selected pad.");
+    velBtn.setTooltip ("Velocity sensitivity: ON uses key velocity; OFF plays every pad at constant full volume.");
+    midiBtn.setTooltip ("Show the MIDI piano keyboard view.");
+    qwertyBtn.setTooltip ("Show the dedicated computer (QWERTY) keyboard view.");
+    k25Btn.setTooltip ("Display 25 keys in MIDI Piano view.");
+    k49Btn.setTooltip ("Display 49 keys in MIDI Piano view.");
+    k61Btn.setTooltip ("Display 61 keys in MIDI Piano view.");
+    k88Btn.setTooltip ("Display 88 keys in MIDI Piano view.");
+
     refreshStyles();
 }
 

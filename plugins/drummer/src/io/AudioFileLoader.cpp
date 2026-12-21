@@ -1,7 +1,38 @@
 #include "io/AudioFileLoader.h"
+#include "util/DiagnosticsLog.h"
 
 #include <limits>
 #include <utility>
+
+namespace
+{
+bool readAllChunks (juce::AudioFormatReader& reader, juce::AudioBuffer<float>& dest, int totalSamples, bool stereo)
+{
+    constexpr int kChunk = 65536;
+    int pos = 0;
+    int okChunks = 0;
+
+    while (pos < totalSamples)
+    {
+        const int count = juce::jmin (kChunk, totalSamples - pos);
+        const bool ok = reader.read (&dest, pos, count, pos, true, stereo);
+        if (ok)
+        {
+            ++okChunks;
+            pos += count;
+        }
+        else
+        {
+            break;
+        }
+    }
+
+    if (okChunks > 0)
+        return true;
+
+    return dest.getMagnitude (0, totalSamples) > 0.0f;
+}
+} // namespace
 
 AudioFileLoader::AudioFileLoader()
     : generation (std::make_shared<std::atomic<uint64_t>> (0)),
@@ -108,20 +139,20 @@ void AudioFileLoader::loadAsync (const juce::File& file, CompletionCallback onCo
         asset->file = file;
         asset->displayName = file.getFileNameWithoutExtension();
         asset->sourceSampleRate = reader->sampleRate;
-        asset->buffer.setSize (numChannels, static_cast<int> (lengthInSamples), false, false, true);
+        asset->buffer.setSize (numChannels, static_cast<int> (lengthInSamples), false, true, true);
 
-        const auto readOk = reader->read (&asset->buffer,
-                                          0,
-                                          static_cast<int> (lengthInSamples),
-                                          0,
-                                          true,
-                                          numChannels > 1);
+        const auto readOk = readAllChunks (*reader, asset->buffer, static_cast<int> (lengthInSamples), numChannels > 1);
 
         if (isStale())
             return;
 
         if (! readOk)
         {
+            DiagnosticsLog::instance().log (LogCategory::ChopState,
+                "Decode failed: " + file.getFullPathName()
+                + " | format=" + reader->getFormatName()
+                + " | len=" + juce::String (lengthInSamples)
+                + " | ch=" + juce::String (numChannels));
             postResult (nullptr, "Failed to decode audio file.");
             return;
         }
@@ -191,20 +222,20 @@ void AudioFileLoader::loadIndependentAsync (const juce::File& file, CompletionCa
         asset->file = file;
         asset->displayName = file.getFileNameWithoutExtension();
         asset->sourceSampleRate = reader->sampleRate;
-        asset->buffer.setSize (numChannels, static_cast<int> (lengthInSamples), false, false, true);
+        asset->buffer.setSize (numChannels, static_cast<int> (lengthInSamples), false, true, true);
 
-        const auto readOk = reader->read (&asset->buffer,
-                                          0,
-                                          static_cast<int> (lengthInSamples),
-                                          0,
-                                          true,
-                                          numChannels > 1);
+        const auto readOk = readAllChunks (*reader, asset->buffer, static_cast<int> (lengthInSamples), numChannels > 1);
 
         if (! isAlive())
             return;
 
         if (! readOk)
         {
+            DiagnosticsLog::instance().log (LogCategory::ChopState,
+                "Decode failed: " + file.getFullPathName()
+                + " | format=" + reader->getFormatName()
+                + " | len=" + juce::String (lengthInSamples)
+                + " | ch=" + juce::String (numChannels));
             postResult (nullptr, "Failed to decode audio file.");
             return;
         }

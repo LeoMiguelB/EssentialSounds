@@ -47,6 +47,13 @@ SpectrumInspectorView::SpectrumInspectorView()
     refSineBtn.onClick = [this]() { setRefSineEnabled (! refSineEnabled); };
     addAndMakeVisible (refSineBtn);
 
+    bassBtn.setTooltip ("Focus spectrogram on bass & sub frequencies (20–250 Hz).");
+    midBtn.setTooltip ("Focus spectrogram on chords, keys, guitars, and vocals (150–1,200 Hz).");
+    topBtn.setTooltip ("Focus spectrogram on lead melodies & upper harmonics (800–6,000 Hz).");
+    fullBtn.setTooltip ("Show the full audible spectrum overview (20 Hz–12 kHz).");
+    noteGuideBtn.setTooltip ("Toggle the recall-biased Note Guide overlay on top of the raw heatmap.");
+    refSineBtn.setTooltip ("Ref Sine: when ON, click and hold any bright band on the heatmap to hear a quiet reference sine tone.");
+
     setRangePreset (SpectrumRangePreset::Bass);
     setNoteGuideEnabled (true);
     setRefSineEnabled (true);

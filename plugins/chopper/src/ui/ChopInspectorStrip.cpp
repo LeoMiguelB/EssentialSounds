@@ -104,6 +104,24 @@ ChopInspectorStrip::ChopInspectorStrip()
                        &learnKeyButton })
         addAndMakeVisible (*btn);
 
+    gainSlider.setTooltip ("Volume gain for all chops (-24 to +12 dB; double-click resets).");
+    pitchSlider.setTooltip ("Fine tune pitch offset in semitones (-24 to +24 st; double-click resets).");
+    attackKnob.setTooltip ("Envelope Attack (ms): drag up/down, Shift for fine control, double-click to reset.");
+    decayKnob.setTooltip ("Envelope Decay (ms): time from peak down to Sustain level.");
+    sustainKnob.setTooltip ("Envelope Sustain (0–1): held level while a note is down.");
+    releaseKnob.setTooltip ("Envelope Release (ms): fade-out time after note ends.");
+    reverseButton.setTooltip ("Reverse: play chops backward from End marker to Start marker.");
+    holdButton.setTooltip ("Hold: chop stops (enters Release) as soon as you release the key.");
+    triggerButton.setTooltip ("Trigger: one tap plays the chop through to its end (Stop / Enter silences early).");
+    monoButton.setTooltip ("Mono: each new chop cleanly cuts off the previous chop (MPC-style).");
+    polyButton.setTooltip ("Poly: multiple chops can overlap and play together.");
+    stopAtRegionButton.setTooltip ("Region: stops playback at the chop's end marker.");
+    playThroughButton.setTooltip ("Play Thru: keeps playing past the chop marker until the next note, Stop, or end of sample.");
+    declickOffButton.setTooltip ("Declick Off: raw cut boundaries with no added edge fades.");
+    declickSoftButton.setTooltip ("Declick Soft (default): ~5 ms fade-in and ~10 ms fade-out to remove pops/clicks.");
+    declickSmoothButton.setTooltip ("Declick Smooth: ~15 ms fade-in and ~30 ms bleed fade-out past the chop marker.");
+    learnKeyButton.setTooltip ("Learn Key: click, then press any key on the bottom piano to remap the selected chop (Esc cancels).");
+
     reverseButton.setClickingTogglesState (true);
     reverseButton.onClick = [this]
     {

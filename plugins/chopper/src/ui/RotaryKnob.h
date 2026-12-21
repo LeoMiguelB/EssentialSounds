@@ -3,7 +3,8 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
 
-class RotaryKnob final : public juce::Component
+class RotaryKnob final : public juce::Component,
+                         public juce::SettableTooltipClient
 {
 public:
     explicit RotaryKnob (const juce::String& label, double minVal, double maxVal, double defaultVal);

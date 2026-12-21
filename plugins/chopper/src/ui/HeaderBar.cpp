@@ -87,6 +87,17 @@ HeaderBar::HeaderBar()
     for (auto* b : { &loadFileBtn, &undoBtn, &redoBtn, &midiBtn, &qwertyBtn, &k25Btn, &k49Btn, &k61Btn, &k88Btn, &spectrumBtn })
         addAndMakeVisible (b);
 
+    loadFileBtn.setTooltip ("Open your OS file picker to load a WAV, FLAC, MP3, or AIFF sample (no auto-sync).");
+    undoBtn.setTooltip ("Undo the last chop edit (Ctrl+Z).");
+    redoBtn.setTooltip ("Redo the last undone chop edit (Ctrl+Y / Ctrl+Shift+Z).");
+    midiBtn.setTooltip ("Show the MIDI piano keyboard view.");
+    qwertyBtn.setTooltip ("Show the dedicated computer (QWERTY) keyboard view.");
+    k25Btn.setTooltip ("Display 25 keys in MIDI Piano view.");
+    k49Btn.setTooltip ("Display 49 keys in MIDI Piano view.");
+    k61Btn.setTooltip ("Display 61 keys in MIDI Piano view.");
+    k88Btn.setTooltip ("Display 88 keys in MIDI Piano view.");
+    spectrumBtn.setTooltip ("Open or close the Wave Candy-style Spectrum Inspector drawer.");
+
     undoBtn.setEnabled (false);
     redoBtn.setEnabled (false);
     refreshButtonStyles();

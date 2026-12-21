@@ -17,5 +17,7 @@
 
 ## 4. Verification
 - [ ] 4.1 Verify CI skips a docs-only change, runs only the touched plugin for a single-plugin change, and runs both for a root `CMakeLists.txt` change.
+  - Note: root `CMakeLists.txt` + `.github/**` push (`71d2178`) triggered both `drummer` (passed) and `chopper` (in progress).
 - [ ] 4.2 Test a pre-release tag (e.g., `chopper-v0.1.0-rc1` or `drummer-v0.1.0-rc1`), download the `.zip`, verify `SHA256SUMS.txt`, and confirm `.clap` / `.vst3` load cleanly in FL Studio.
+  - Verified on `chopper-v0.1.0-rc1`: workflow succeeded, `.zip` downloaded, `SHA256SUMS.txt` matched, contents confirmed (`Chopper.clap`, `Chopper.vst3`, `INSTALL.md`). Remaining: manual FL Studio load check.
 - [ ] 4.3 Validate and archive the `release-pipeline` OpenSpec change once verified.

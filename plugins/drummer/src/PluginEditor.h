@@ -35,6 +35,7 @@ private:
     DrumPadInspectorStrip drumPadInspector;
     MidiPianoView midiPianoView;
     QwertyKeyboardView qwertyView;
+    juce::TooltipWindow tooltipWindow { this, 500 };
     std::unique_ptr<juce::FileChooser> fileChooser;
     bool learnKeyMode = false;
 
