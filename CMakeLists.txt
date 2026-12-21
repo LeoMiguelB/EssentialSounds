@@ -36,3 +36,4 @@ enable_testing()
 # Plugins
 add_subdirectory(plugins/chopper)
 add_subdirectory(plugins/drummer)
+add_subdirectory(plugins/e1073)
