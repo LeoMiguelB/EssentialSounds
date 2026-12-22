@@ -17,7 +17,7 @@ Open a new terminal after installation so `cmake` and `ninja` are on `PATH`.
 ```bash
 sudo apt-get update
 sudo apt-get install -y --no-install-recommends \
-  build-essential cmake ninja-build pkg-config \
+  build-essential gcc-12 g++-12 cmake ninja-build pkg-config \
   libasound2-dev libjack-jackd2-dev \
   libfreetype-dev libfontconfig1-dev \
   libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev libxcomposite-dev \
@@ -36,7 +36,7 @@ cmake --build build --config Release --parallel
 **Linux:**
 
 ```bash
-cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12
 cmake --build build --parallel
 ```
 

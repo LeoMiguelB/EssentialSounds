@@ -104,6 +104,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            gcc-12 \
+            g++-12 \
             ninja-build \
             pkg-config \
             libasound2-dev \
@@ -133,7 +135,7 @@ jobs:
 
       - name: Configure CMake (Linux)
         if: runner.os == 'Linux'
-        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-D${{ needs.meta.outputs.cmake_var }}=${{ needs.meta.outputs.core_version }}"
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc-12 -DCMAKE_CXX_COMPILER=g++-12 "-D${{ needs.meta.outputs.cmake_var }}=${{ needs.meta.outputs.core_version }}"
 
       - name: Build ${{ needs.meta.outputs.product }} (Windows Release)
         if: runner.os == 'Windows'
