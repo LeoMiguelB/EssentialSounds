@@ -5,62 +5,119 @@ on:
     tags:
       - "chopper-v*"
       - "drummer-v*"
-
-permissions:
-  contents: write
+      - "e1073-v*"
 
 jobs:
-  release:
-    name: Build & release (${{ github.ref_name }})
-    runs-on: windows-latest
+  meta:
+    name: Parse release metadata
+    runs-on: ubuntu-22.04
+    outputs:
+      slug: ${{ steps.meta.outputs.slug }}
+      product: ${{ steps.meta.outputs.product }}
+      version: ${{ steps.meta.outputs.version }}
+      core_version: ${{ steps.meta.outputs.core_version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      cmake_var: ${{ steps.meta.outputs.cmake_var }}
+      targets: ${{ steps.meta.outputs.targets }}
+      test_name: ${{ steps.meta.outputs.test_name }}
+      artefact_dir: ${{ steps.meta.outputs.artefact_dir }}
+      needs_xvfb: ${{ steps.meta.outputs.needs_xvfb }}
+    steps:
+      - name: Parse tag metadata
+        id: meta
+        shell: bash
+        run: |
+          tag="${{ github.ref_name }}"
+          if [[ "$tag" =~ ^(chopper|drummer|e1073)-v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?)$ ]]; then
+            slug="${BASH_REMATCH[1]}"
+            version="${BASH_REMATCH[2]}"
+            core_version="${version%%-*}"
+          else
+            echo "Invalid release tag '$tag'. Expected '<plugin>-v<semver>' (e.g., chopper-v0.1.0)." >&2
+            exit 1
+          fi
+
+          if [[ "$version" == *-* ]]; then
+            prerelease="true"
+          else
+            prerelease="false"
+          fi
+
+          case "$slug" in
+            chopper)
+              product="Chopper"
+              cmake_var="CHOPPER_VERSION"
+              targets="SamplingPlugin_CLAP SamplingPlugin_VST3 SamplerTests"
+              test_name="SamplerTests"
+              artefact_dir="build/plugins/chopper/SamplingPlugin_artefacts/Release"
+              needs_xvfb="true"
+              ;;
+            drummer)
+              product="Drummer"
+              cmake_var="DRUMMER_VERSION"
+              targets="Drummer_CLAP Drummer_VST3 DrummerTests"
+              test_name="DrummerTests"
+              artefact_dir="build/plugins/drummer/Drummer_artefacts/Release"
+              needs_xvfb="true"
+              ;;
+            e1073)
+              product="E1073"
+              cmake_var="E1073_VERSION"
+              targets="E1073_CLAP E1073_VST3 E1073Tests"
+              test_name="E1073Tests"
+              artefact_dir="build/plugins/e1073/E1073_artefacts/Release"
+              needs_xvfb="false"
+              ;;
+          esac
+
+          {
+            echo "slug=$slug"
+            echo "product=$product"
+            echo "version=$version"
+            echo "core_version=$core_version"
+            echo "prerelease=$prerelease"
+            echo "cmake_var=$cmake_var"
+            echo "targets=$targets"
+            echo "test_name=$test_name"
+            echo "artefact_dir=$artefact_dir"
+            echo "needs_xvfb=$needs_xvfb"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ needs.meta.outputs.product }} - ${{ matrix.platform }})
+    needs: meta
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win-x64
+          - os: ubuntu-22.04
+            platform: linux-x64
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Parse tag metadata
-        id: meta
-        shell: pwsh
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
         run: |
-          $tag = "${{ github.ref_name }}"
-          if ($tag -match '^(chopper|drummer)-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$') {
-            $slug = $Matches[1]
-            $version = $Matches[2]
-            $coreVersion = ($version -split '-')[0]
-          } else {
-            throw "Invalid release tag '$tag'. Expected '<plugin>-v<semver>' (e.g., chopper-v0.1.0)."
-          }
-
-          $prerelease = if ($version -match '-') { "true" } else { "false" }
-
-          switch ($slug) {
-            "chopper" {
-              $product = "Chopper"
-              $cmakeVar = "CHOPPER_VERSION"
-              $targets = "SamplingPlugin_CLAP SamplingPlugin_VST3 SamplerTests"
-              $testName = "SamplerTests"
-              $artefactDir = "build/plugins/chopper/SamplingPlugin_artefacts/Release"
-            }
-            "drummer" {
-              $product = "Drummer"
-              $cmakeVar = "DRUMMER_VERSION"
-              $targets = "Drummer_CLAP Drummer_VST3 DrummerTests"
-              $testName = "DrummerTests"
-              $artefactDir = "build/plugins/drummer/Drummer_artefacts/Release"
-            }
-          }
-
-          @(
-            "slug=$slug"
-            "product=$product"
-            "version=$version"
-            "core_version=$coreVersion"
-            "prerelease=$prerelease"
-            "cmake_var=$cmakeVar"
-            "targets=$targets"
-            "test_name=$testName"
-            "artefact_dir=$artefactDir"
-            "zip_name=$product-$version-win-x64.zip"
-          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build \
+            pkg-config \
+            libasound2-dev \
+            libjack-jackd2-dev \
+            libfreetype-dev \
+            libfontconfig1-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxcomposite-dev \
+            libgtk-3-dev \
+            xvfb
 
       - name: Cache FetchContent sources
         uses: actions/cache@v4
@@ -70,21 +127,41 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-fetchcontent-
 
-      - name: Configure CMake
-        run: cmake -B build -A x64 "-D${{ steps.meta.outputs.cmake_var }}=${{ steps.meta.outputs.core_version }}"
+      - name: Configure CMake (Windows)
+        if: runner.os == 'Windows'
+        run: cmake -B build -A x64 "-D${{ needs.meta.outputs.cmake_var }}=${{ needs.meta.outputs.core_version }}"
 
-      - name: Build ${{ steps.meta.outputs.product }} (Release)
-        run: cmake --build build --config Release --parallel --target ${{ steps.meta.outputs.targets }}
+      - name: Configure CMake (Linux)
+        if: runner.os == 'Linux'
+        run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-D${{ needs.meta.outputs.cmake_var }}=${{ needs.meta.outputs.core_version }}"
 
-      - name: Run ${{ steps.meta.outputs.test_name }}
-        run: ctest --test-dir build --output-on-failure -C Release -R "^${{ steps.meta.outputs.test_name }}$"
+      - name: Build ${{ needs.meta.outputs.product }} (Windows Release)
+        if: runner.os == 'Windows'
+        run: cmake --build build --config Release --parallel --target ${{ needs.meta.outputs.targets }}
 
-      - name: Package portable zip and checksums
+      - name: Build ${{ needs.meta.outputs.product }} (Linux Release)
+        if: runner.os == 'Linux'
+        run: cmake --build build --parallel --target ${{ needs.meta.outputs.targets }}
+
+      - name: Run ${{ needs.meta.outputs.test_name }} (Windows)
+        if: runner.os == 'Windows'
+        run: ctest --test-dir build --output-on-failure -C Release -R "^${{ needs.meta.outputs.test_name }}$"
+
+      - name: Run ${{ needs.meta.outputs.test_name }} (Linux with Xvfb)
+        if: runner.os == 'Linux' && needs.meta.outputs.needs_xvfb == 'true'
+        run: xvfb-run -a ctest --test-dir build --output-on-failure -R "^${{ needs.meta.outputs.test_name }}$"
+
+      - name: Run ${{ needs.meta.outputs.test_name }} (Linux headless)
+        if: runner.os == 'Linux' && needs.meta.outputs.needs_xvfb != 'true'
+        run: ctest --test-dir build --output-on-failure -R "^${{ needs.meta.outputs.test_name }}$"
+
+      - name: Package Windows zip
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $product = "${{ steps.meta.outputs.product }}"
-          $artefactDir = "${{ steps.meta.outputs.artefact_dir }}"
-          $zipName = "${{ steps.meta.outputs.zip_name }}"
+          $product = "${{ needs.meta.outputs.product }}"
+          $artefactDir = "${{ needs.meta.outputs.artefact_dir }}"
+          $zipName = "$product-${{ needs.meta.outputs.version }}-${{ matrix.platform }}.zip"
           $stage = "dist/stage"
 
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
@@ -94,15 +171,58 @@ jobs:
 
           Compress-Archive -Path "$stage/*" -DestinationPath "dist/$zipName" -Force
 
-          $hash = (Get-FileHash "dist/$zipName" -Algorithm SHA256).Hash.ToLower()
-          "$hash  $zipName" | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii -NoNewline
+      - name: Package Linux tar.gz
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          product="${{ needs.meta.outputs.product }}"
+          artefact_dir="${{ needs.meta.outputs.artefact_dir }}"
+          archive_name="$product-${{ needs.meta.outputs.version }}-${{ matrix.platform }}.tar.gz"
+          stage="dist/stage"
+
+          mkdir -p "$stage"
+          cp -r "$artefact_dir/CLAP/$product.clap" "$stage/"
+          cp -r "$artefact_dir/VST3/$product.vst3" "$stage/"
+          cp "INSTALL.md" "$stage/"
+
+          tar -czf "dist/$archive_name" -C "$stage" .
+
+      - name: Upload packaged artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.platform }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [meta, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd dist
+          sha256sum *.zip *.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          name: "${{ steps.meta.outputs.product }} v${{ steps.meta.outputs.version }}"
-          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          name: "${{ needs.meta.outputs.product }} v${{ needs.meta.outputs.version }}"
+          prerelease: ${{ needs.meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: |
-            dist/${{ steps.meta.outputs.zip_name }}
+            dist/*.zip
+            dist/*.tar.gz
             dist/SHA256SUMS.txt
